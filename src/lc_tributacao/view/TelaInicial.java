@@ -1,286 +1,216 @@
 package lc_tributacao.view;
 
 import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.EventQueue;
+import java.awt.Font;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import javax.swing.GroupLayout;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
 import javax.swing.JFileChooser;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.LayoutStyle;
+import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import lc_tributacao.controller.conexao.GenericMysqlDAO;
-import lc_tributacao.model.dao.ProdutoDao;
 import lc_tributacao.controller.service.BancoDadosService;
 import lc_tributacao.controller.service.ProdutoExportExcelService;
 import lc_tributacao.controller.service.ProdutoImportExcelService;
-import lc_tributacao.model.dao.GrupoTributacaoDao;
 import lc_tributacao.model.dao.CestDao;
 import lc_tributacao.model.dao.EmpresaDao;
+import lc_tributacao.model.dao.GrupoTributacaoDao;
 import lc_tributacao.model.dao.NcmDao;
+import lc_tributacao.model.dao.ProdutoDao;
 import lc_tributacao.model.entities.Cest;
 import lc_tributacao.model.entities.Empresa;
 import lc_tributacao.model.entities.GrupoTributacao;
 import lc_tributacao.model.entities.Ncm;
 import lc_tributacao.model.entities.Produto;
-import static lc_tributacao.util.DataHora.getDataHoraAtualFormatoBackup;
-import static lc_tributacao.util.Versao.getVersaoPrograma;
+import lc_tributacao.util.DataHora;
+import lc_tributacao.util.Versao;
 
-/**
- *
- * @author Rafael Nunes
- */
-public class TelaInicial extends javax.swing.JFrame {
-
+public class TelaInicial
+extends JFrame {
     private String filePath = "";
     private final Connection conn = new GenericMysqlDAO().getConnection();
+    private JButton btnExportar;
+    private JButton btnImportar;
+    private JLabel jLabel2;
+    private JLabel jLabel3;
+    private JLabel jLabel4;
+    private JLabel jLabel5;
+    private JLabel jLabel6;
+    private JPanel jPanel1;
+    private JPanel jPanel2;
+    private JScrollPane jScrollPane1;
+    private JLabel lblCaminhoArq;
+    public static JLabel lblImg;
+    public static JProgressBar progressBarDescricao;
+    public static JProgressBar progressBarValor;
+    private static JTextArea txtLogError;
 
     public TelaInicial() throws Exception {
-        initComponents();
-        lblCaminhoArq.setText(" Ex: Documentos\\AJUSTE - TRIBUTARIO.xls");
-        lblCaminhoArq.setForeground(Color.GRAY);
+        this.initComponents();
+        this.lblCaminhoArq.setText(" Ex: Documentos\\AJUSTE - TRIBUTARIO.xls");
+        this.lblCaminhoArq.setForeground(Color.GRAY);
     }
 
-    @SuppressWarnings("unchecked")
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
-
-        jPanel1 = new javax.swing.JPanel();
-        lblImg = new javax.swing.JLabel();
-        jLabel2 = new javax.swing.JLabel();
-        jPanel2 = new javax.swing.JPanel();
-        lblCaminhoArq = new javax.swing.JLabel();
-        jLabel3 = new javax.swing.JLabel();
-        jScrollPane1 = new javax.swing.JScrollPane();
-        txtLogError = new javax.swing.JTextArea();
-        jLabel4 = new javax.swing.JLabel();
-        btnImportar = new javax.swing.JButton();
-        jLabel5 = new javax.swing.JLabel();
-        btnExportar = new javax.swing.JButton();
-        progressBarValor = new javax.swing.JProgressBar();
-        progressBarDescricao = new javax.swing.JProgressBar();
-
-        setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-        setTitle(getVersaoPrograma());
-        setResizable(false);
-
-        jPanel1.setBackground(new java.awt.Color(102, 102, 102));
-
-        lblImg.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
-        lblImg.setIcon(new javax.swing.ImageIcon(getClass().getResource("/lc_tributacao/imagem/novaLogoLC.png"))); // NOI18N
-
-        javax.swing.GroupLayout jPanel1Layout = new javax.swing.GroupLayout(jPanel1);
-        jPanel1.setLayout(jPanel1Layout);
-        jPanel1Layout.setHorizontalGroup(
-            jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel1Layout.createSequentialGroup()
-                .addContainerGap()
-                .addComponent(lblImg, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-        );
-        jPanel1Layout.setVerticalGroup(
-            jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(lblImg, javax.swing.GroupLayout.DEFAULT_SIZE, 65, Short.MAX_VALUE)
-        );
-
-        jLabel2.setFont(new java.awt.Font("Dialog", 0, 14)); // NOI18N
-        jLabel2.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
-        jLabel2.setText("Local do arquivo:");
-
-        jPanel2.setBackground(new java.awt.Color(255, 255, 0));
-
-        lblCaminhoArq.setFont(new java.awt.Font("Dialog", 1, 13)); // NOI18N
-        lblCaminhoArq.setForeground(new java.awt.Color(0, 0, 0));
-
-        javax.swing.GroupLayout jPanel2Layout = new javax.swing.GroupLayout(jPanel2);
-        jPanel2.setLayout(jPanel2Layout);
-        jPanel2Layout.setHorizontalGroup(
-            jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(lblCaminhoArq, javax.swing.GroupLayout.PREFERRED_SIZE, 922, javax.swing.GroupLayout.PREFERRED_SIZE)
-        );
-        jPanel2Layout.setVerticalGroup(
-            jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(lblCaminhoArq, javax.swing.GroupLayout.PREFERRED_SIZE, 29, javax.swing.GroupLayout.PREFERRED_SIZE)
-        );
-
-        jLabel3.setFont(new java.awt.Font("Dialog", 3, 9)); // NOI18N
-        jLabel3.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
-        jLabel3.setText(" ID_PRODUTO / BARRAS / NOME / CST / CFOP / NCM / CEST / PIS / COFINS / IPI / ORIGEM / PIS_ALIQ / COFINS_ALIQ / IPI_ALIQ / ICMS_ALIQ / ICMS_ALIQ_RED_BC");
-
+        this.jPanel1 = new JPanel();
+        lblImg = new JLabel();
+        this.jLabel2 = new JLabel();
+        this.jPanel2 = new JPanel();
+        this.lblCaminhoArq = new JLabel();
+        this.jLabel3 = new JLabel();
+        this.jScrollPane1 = new JScrollPane();
+        txtLogError = new JTextArea();
+        this.jLabel4 = new JLabel();
+        this.btnImportar = new JButton();
+        this.jLabel5 = new JLabel();
+        this.btnExportar = new JButton();
+        progressBarValor = new JProgressBar();
+        progressBarDescricao = new JProgressBar();
+        this.jLabel6 = new JLabel();
+        this.setDefaultCloseOperation(3);
+        this.setTitle(Versao.getVersaoPrograma());
+        this.setResizable(false);
+        this.jPanel1.setBackground(new Color(102, 102, 102));
+        lblImg.setHorizontalAlignment(2);
+        lblImg.setIcon(new ImageIcon(this.getClass().getResource("/lc_tributacao/imagem/novaLogoLC.png")));
+        GroupLayout jPanel1Layout = new GroupLayout(this.jPanel1);
+        this.jPanel1.setLayout(jPanel1Layout);
+        jPanel1Layout.setHorizontalGroup(jPanel1Layout.createParallelGroup(GroupLayout.Alignment.LEADING).addGroup(GroupLayout.Alignment.TRAILING, jPanel1Layout.createSequentialGroup().addContainerGap().addComponent(lblImg, -1, -1, Short.MAX_VALUE)));
+        jPanel1Layout.setVerticalGroup(jPanel1Layout.createParallelGroup(GroupLayout.Alignment.LEADING).addComponent(lblImg, -1, 65, Short.MAX_VALUE));
+        this.jLabel2.setFont(new Font("Dialog", 0, 14));
+        this.jLabel2.setHorizontalAlignment(2);
+        this.jLabel2.setText("Local do arquivo:");
+        this.jPanel2.setBackground(new Color(255, 255, 0));
+        this.lblCaminhoArq.setFont(new Font("Dialog", 1, 13));
+        GroupLayout jPanel2Layout = new GroupLayout(this.jPanel2);
+        this.jPanel2.setLayout(jPanel2Layout);
+        jPanel2Layout.setHorizontalGroup(jPanel2Layout.createParallelGroup(GroupLayout.Alignment.LEADING).addComponent(this.lblCaminhoArq, -2, 922, -2));
+        jPanel2Layout.setVerticalGroup(jPanel2Layout.createParallelGroup(GroupLayout.Alignment.LEADING).addComponent(this.lblCaminhoArq, -2, 29, -2));
+        this.jLabel3.setFont(new Font("Dialog", 3, 9));
+        this.jLabel3.setHorizontalAlignment(2);
+        this.jLabel3.setText("ID_PRODUTO / BARRAS / NOME / CFOP / CST / ICMS_ALIQ / ICMS_ALIQ_RED_BC / ICMS_FCP / ICMS_ST / NCM / CCLASTRIB / CEST / PIS / PIS_ALIQ / COFINS / COFINS_ALIQ / IPI / IPI_ALIQ / ");
         txtLogError.setColumns(20);
         txtLogError.setRows(5);
-        jScrollPane1.setViewportView(txtLogError);
+        txtLogError.setEnabled(false);
+        this.jScrollPane1.setViewportView(txtLogError);
+        this.jLabel4.setFont(new Font("Dialog", 0, 14));
+        this.jLabel4.setHorizontalAlignment(2);
+        this.jLabel4.setText("Log:");
+        this.btnImportar.setFont(new Font("Dialog", 0, 14));
+        this.btnImportar.setIcon(new ImageIcon(this.getClass().getResource("/lc_tributacao/imagem/check.png")));
+        this.btnImportar.setText("Importar");
+        this.btnImportar.addActionListener(new ActionListener(){
 
-        jLabel4.setFont(new java.awt.Font("Dialog", 0, 14)); // NOI18N
-        jLabel4.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
-        jLabel4.setText("Log:");
-
-        btnImportar.setFont(new java.awt.Font("Dialog", 0, 14)); // NOI18N
-        btnImportar.setIcon(new javax.swing.ImageIcon(getClass().getResource("/lc_tributacao/imagem/check.png"))); // NOI18N
-        btnImportar.setText("Importar");
-        btnImportar.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnImportarActionPerformed(evt);
+            @Override
+            public void actionPerformed(ActionEvent evt) {
+                TelaInicial.this.btnImportarActionPerformed(evt);
             }
         });
+        this.jLabel5.setFont(new Font("Dialog", 3, 10));
+        this.jLabel5.setForeground(new Color(255, 51, 51));
+        this.jLabel5.setHorizontalAlignment(4);
+        this.jLabel5.setText("Ordem de Colunas:");
+        this.btnExportar.setFont(new Font("Dialog", 0, 14));
+        this.btnExportar.setIcon(new ImageIcon(this.getClass().getResource("/lc_tributacao/imagem/exportar.png")));
+        this.btnExportar.setText("Exportar");
+        this.btnExportar.addActionListener(new ActionListener(){
 
-        jLabel5.setFont(new java.awt.Font("Dialog", 3, 10)); // NOI18N
-        jLabel5.setForeground(new java.awt.Color(255, 51, 51));
-        jLabel5.setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
-        jLabel5.setText("Ordem de Colunas:");
-
-        btnExportar.setFont(new java.awt.Font("Dialog", 0, 14)); // NOI18N
-        btnExportar.setIcon(new javax.swing.ImageIcon(getClass().getResource("/lc_tributacao/imagem/export-excel.png"))); // NOI18N
-        btnExportar.setText("Exportar");
-        btnExportar.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnExportarActionPerformed(evt);
+            @Override
+            public void actionPerformed(ActionEvent evt) {
+                TelaInicial.this.btnExportarActionPerformed(evt);
             }
         });
-
         progressBarValor.setStringPainted(true);
-
         progressBarDescricao.setStringPainted(true);
+        this.jLabel6.setFont(new Font("Dialog", 3, 9));
+        this.jLabel6.setHorizontalAlignment(2);
+        this.jLabel6.setText("ORIGEM / ICMS_OBS_FISCAL / GENERO ");
+        GroupLayout layout = new GroupLayout(this.getContentPane());
+        this.getContentPane().setLayout(layout);
+        layout.setHorizontalGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING).addComponent(this.jPanel1, -1, -1, Short.MAX_VALUE).addGroup(layout.createSequentialGroup().addContainerGap().addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING).addComponent(this.jLabel4, GroupLayout.Alignment.TRAILING, -1, -1, Short.MAX_VALUE).addGroup(GroupLayout.Alignment.TRAILING, layout.createSequentialGroup().addComponent(this.btnExportar, -2, 166, -2).addPreferredGap(LayoutStyle.ComponentPlacement.RELATED, -1, Short.MAX_VALUE).addComponent(this.btnImportar, -2, 120, -2)).addComponent(this.jLabel2, -1, -1, Short.MAX_VALUE).addComponent(this.jScrollPane1).addComponent(progressBarValor, -1, -1, Short.MAX_VALUE).addComponent(progressBarDescricao, -1, -1, Short.MAX_VALUE).addGroup(layout.createSequentialGroup().addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING).addComponent(this.jPanel2, -2, -1, -2).addComponent(this.jLabel5).addComponent(this.jLabel3).addComponent(this.jLabel6)).addGap(0, 0, Short.MAX_VALUE))).addContainerGap()));
+        layout.setVerticalGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING).addGroup(layout.createSequentialGroup().addComponent(this.jPanel1, -2, -1, -2).addPreferredGap(LayoutStyle.ComponentPlacement.UNRELATED).addComponent(this.jLabel2, -2, 22, -2).addPreferredGap(LayoutStyle.ComponentPlacement.RELATED).addComponent(this.jPanel2, -2, -1, -2).addGap(13, 13, 13).addComponent(this.jLabel4).addPreferredGap(LayoutStyle.ComponentPlacement.RELATED).addComponent(this.jScrollPane1, -2, 323, -2).addGap(20, 20, 20).addComponent(progressBarDescricao, -2, 25, -2).addGap(18, 18, 18).addComponent(progressBarValor, -2, 25, -2).addGap(18, 18, 18).addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING).addComponent(this.btnImportar, -2, 30, -2).addComponent(this.btnExportar, -2, 30, -2)).addPreferredGap(LayoutStyle.ComponentPlacement.RELATED, -1, Short.MAX_VALUE).addComponent(this.jLabel5).addPreferredGap(LayoutStyle.ComponentPlacement.RELATED).addComponent(this.jLabel3, -2, 10, -2).addGap(2, 2, 2).addComponent(this.jLabel6, -2, 10, -2).addContainerGap()));
+        this.setSize(new Dimension(952, 728));
+        this.setLocationRelativeTo(null);
+    }
 
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
-        getContentPane().setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-            .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jLabel4, javax.swing.GroupLayout.Alignment.TRAILING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
-                        .addComponent(btnExportar, javax.swing.GroupLayout.PREFERRED_SIZE, 120, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                        .addComponent(btnImportar, javax.swing.GroupLayout.PREFERRED_SIZE, 120, javax.swing.GroupLayout.PREFERRED_SIZE))
-                    .addComponent(jLabel2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(jScrollPane1)
-                    .addComponent(progressBarValor, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addGroup(layout.createSequentialGroup()
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                            .addGroup(layout.createSequentialGroup()
-                                .addGap(24, 24, 24)
-                                .addComponent(jLabel5)
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(jLabel3))
-                            .addComponent(jPanel2, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                        .addGap(0, 0, Short.MAX_VALUE))
-                    .addComponent(progressBarDescricao, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                .addContainerGap())
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addComponent(jPanel1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                .addComponent(jLabel2, javax.swing.GroupLayout.PREFERRED_SIZE, 22, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jPanel2, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(13, 13, 13)
-                .addComponent(jLabel4)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 323, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(20, 20, 20)
-                .addComponent(progressBarDescricao, javax.swing.GroupLayout.PREFERRED_SIZE, 25, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(18, 18, 18)
-                .addComponent(progressBarValor, javax.swing.GroupLayout.PREFERRED_SIZE, 25, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(18, 18, 18)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(btnImportar, javax.swing.GroupLayout.PREFERRED_SIZE, 30, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnExportar, javax.swing.GroupLayout.PREFERRED_SIZE, 30, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 47, Short.MAX_VALUE)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jLabel3, javax.swing.GroupLayout.PREFERRED_SIZE, 10, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(jLabel5))
-                .addContainerGap())
-        );
-
-        setSize(new java.awt.Dimension(952, 745));
-        setLocationRelativeTo(null);
-    }// </editor-fold>//GEN-END:initComponents
-
-    private void btnImportarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnImportarActionPerformed
-        String dataHoraBKP = getDataHoraAtualFormatoBackup();
-        if (chamarTelaImportar()) {
-            criarTabelaTemp(dataHoraBKP);
-            importarProdutosDoExcel();
+    private void btnImportarActionPerformed(ActionEvent evt) {
+        String dataHoraBKP = DataHora.getDataHoraAtualFormatoBackup();
+        if (this.chamarTelaImportar()) {
+            this.criarTabelaTemp(dataHoraBKP);
+            this.importarProdutosDoExcel();
         }
-    }//GEN-LAST:event_btnImportarActionPerformed
+    }
 
-    private void btnExportarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnExportarActionPerformed
-        if (chamarTelaExportar()) {
-            exportarProdutosParaXls();
+    private void btnExportarActionPerformed(ActionEvent evt) {
+        if (this.chamarTelaExportar()) {
+            this.exportarProdutosParaXls();
         } else {
-            JOptionPane.showMessageDialog(null, "<html><b>Atenção</b>...<br>Selecione um caminho para Exportar!</html>", "Atenção", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(null, "<html><b>Aten\u00e7\u00e3o</b>...<br>Selecione um caminho para Exportar!</html>", "Aten\u00e7\u00e3o", 2);
         }
-    }//GEN-LAST:event_btnExportarActionPerformed
+    }
 
     private boolean chamarTelaImportar() {
         JFileChooser fileChooser = new JFileChooser();
         fileChooser.setFileFilter(new FileNameExtensionFilter("Arquivos Excel", "xls"));
         int returnValue = fileChooser.showOpenDialog(null);
-
-        if (returnValue == JFileChooser.APPROVE_OPTION) {
+        if (returnValue == 0) {
             File selectedFile = fileChooser.getSelectedFile();
-            filePath = selectedFile.getAbsolutePath();
-            lblCaminhoArq.setText(" " + filePath);
-            lblCaminhoArq.setForeground(Color.GRAY);
-            System.out.println("Arquivo Excel selecionado: " + filePath);
+            this.filePath = selectedFile.getAbsolutePath();
+            this.lblCaminhoArq.setText(" " + this.filePath);
+            this.lblCaminhoArq.setForeground(Color.GRAY);
+            System.out.println("Arquivo Excel selecionado: " + this.filePath);
             return true;
-        } else {
-            System.out.println("Nenhum arquivo selecionado.");
         }
+        System.out.println("Nenhum arquivo selecionado.");
         return false;
     }
 
     private boolean chamarTelaExportar() {
         JFileChooser fileChooser = new JFileChooser();
-        fileChooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        fileChooser.setFileSelectionMode(1);
         int returnValue = fileChooser.showOpenDialog(null);
-
-        if (returnValue == JFileChooser.APPROVE_OPTION) {
+        if (returnValue == 0) {
             File selectedFile = fileChooser.getSelectedFile();
-            filePath = selectedFile.getAbsolutePath();
-            lblCaminhoArq.setText(" " + filePath + "\\CLASSIFICAO DE TRIBUTOS.xls");
-            lblCaminhoArq.setForeground(Color.GRAY);
-            System.out.println("Pasta de exportação selecionada: " + filePath);
+            this.filePath = selectedFile.getAbsolutePath();
+            this.lblCaminhoArq.setText(" " + this.filePath + "\\CLASSIFICAO DE TRIBUTOS.xls");
+            this.lblCaminhoArq.setForeground(Color.GRAY);
+            System.out.println("Pasta de exporta\u00e7\u00e3o selecionada: " + this.filePath);
             return true;
-        } else {
-            System.out.println("Nenhuma pasta selecionada.");
-            return false;
         }
+        System.out.println("Nenhuma pasta selecionada.");
+        return false;
     }
 
     private void importarProdutosDoExcel() {
-        if (!filePath.isEmpty()) {
+        if (!this.filePath.isEmpty()) {
             try {
-                ProdutoDao prodDao = new ProdutoDao(conn);
-                ProdutoImportExcelService prodServic = new ProdutoImportExcelService(filePath);
+                ProdutoDao prodDao = new ProdutoDao(this.conn);
+                ProdutoImportExcelService prodServic = new ProdutoImportExcelService(this.filePath);
                 List<Produto> listaDeProdutos = prodServic.getProdutosDoArquivoExcel();
-
-                prodDao.iniciarProcesso(listaDeProdutos, obterCestComBaseNosProdutos(listaDeProdutos), obterNcmComBaseNosProdutos(listaDeProdutos), obterGruposTributacaoComBaseNosProdutosDaEmpresa(listaDeProdutos));
-
-            } catch (FileNotFoundException e) {
-                getLog("\n**** ATENÇÃO **** \nArquivo não encontrado: " + e.getMessage());
-                e.printStackTrace();
-            } catch (IOException e) {
-                getLog("\n**** ATENÇÃO **** \nArquivo de entrada inválido: " + e.getMessage());
-                e.printStackTrace();
-            } catch (NumberFormatException e) {
-                getLog("\n**** ATENÇÃO **** \nFormato numérico inválido: " + e.getMessage());
-                e.printStackTrace();
-            } catch (SQLException e) {
-                getLog("\n**** ATENÇÃO **** \nErro ao atualizar banco principal de produtos: " + e.getMessage());
-                e.printStackTrace();
-            } catch (IllegalStateException e) {
-                getLog("\n**** ATENÇÃO **** \nAção interrompida inesperadamente: " + e.getMessage());
-                e.printStackTrace();
-            } catch (Exception e) {
-                getLog("\n**** ATENÇÃO **** \nErro inesperado: " + e.getMessage());
+                prodDao.iniciarProcesso(listaDeProdutos);
+            }
+            catch (Exception e) {
+                TelaInicial.getLog("\n**** ATEN\u00c7\u00c3O ****\nErro ao importar/atualizar: " + e.getMessage());
                 e.printStackTrace();
             }
         }
@@ -288,53 +218,56 @@ public class TelaInicial extends javax.swing.JFrame {
 
     private void exportarProdutosParaXls() {
         try {
-            ProdutoExportExcelService prodExportService = new ProdutoExportExcelService(conn);
-            prodExportService.gerarProdutosXls(filePath);
-
-        } catch (SQLException e) {
-            getLog("\n**** ATENÇÃO ****\n Erro na Query de consulta: " + e.getMessage());
+            ProdutoExportExcelService prodExportService = new ProdutoExportExcelService(this.conn);
+            prodExportService.gerarProdutosXls(this.filePath);
+        }
+        catch (SQLException e) {
+            TelaInicial.getLog("\n**** ATEN\u00c7\u00c3O ****\n Erro na Query de consulta: " + e.getMessage());
             e.printStackTrace();
-        } catch (IOException e) {
-            getLog("\n**** ATENÇÃO ****\nErro ao gerar planilha CLASSIFICAO DE TRIBUTOS.xls: " + e.getMessage());
+        }
+        catch (IOException e) {
+            TelaInicial.getLog("\n**** ATEN\u00c7\u00c3O ****\nErro ao gerar planilha CLASSIFICAO DE TRIBUTOS.xls: " + e.getMessage());
             e.printStackTrace();
-        } catch (Exception e) {
-            getLog("\n**** ATENÇÃO ****\nErro inesperado: " + e.getMessage());
+        }
+        catch (Exception e) {
+            TelaInicial.getLog("\n**** ATEN\u00c7\u00c3O ****\nErro inesperado: " + e.getMessage());
             e.printStackTrace();
         }
     }
 
     private List<GrupoTributacao> obterGruposTributacaoComBaseNosProdutosDaEmpresa(List<Produto> listaDeProdutos) throws SQLException {
-        int idEmpresa = 1; // valor padrao "POR ENQUANTO"
-        Empresa empresa = new EmpresaDao(conn).getEmpresa(idEmpresa);
-        return new GrupoTributacaoDao(conn).obterGruposTributacaoComBaseNaLocalidadeDaEmpresa(listaDeProdutos, empresa);
+        int idEmpresa = 1;
+        Empresa empresa = new EmpresaDao(this.conn).getEmpresa(idEmpresa);
+        return new GrupoTributacaoDao(this.conn).obterGruposTributacaoComBaseNaLocalidadeDaEmpresa(listaDeProdutos, empresa);
     }
 
     private List<Cest> obterCestComBaseNosProdutos(List<Produto> listaDeProdutos) throws SQLException {
-        return new CestDao(conn).obterCestsComBaseNosProdutos(listaDeProdutos);
+        return new CestDao(this.conn).obterCestsComBaseNosProdutos(listaDeProdutos);
     }
 
     private List<Ncm> obterNcmComBaseNosProdutos(List<Produto> listaDeProdutos) throws SQLException {
-        return new NcmDao(conn).obterCestsComBaseNosProdutos(listaDeProdutos);
+        return new NcmDao(this.conn).obterCestsComBaseNosProdutos(listaDeProdutos);
     }
 
     private void criarTabelaTemp(String dataHora) {
-
         boolean deletarTabelaTemp = true;
-
         try {
-            new BancoDadosService(conn, deletarTabelaTemp, dataHora);
-
-        } catch (SQLException e) {
-            getLog("\n**** ATENÇÃO ****\nErro ao criar tabela temporaria dos produtos: " + e.getMessage());
+            new BancoDadosService(this.conn, deletarTabelaTemp, dataHora);
+        }
+        catch (SQLException e) {
+            TelaInicial.getLog("\n**** ATEN\u00c7\u00c3O ****\nErro ao criar tabela temporaria dos produtos: " + e.getMessage());
             e.printStackTrace();
-        } catch (IOException e) {
-            getLog("\n**** ATENÇÃO ****\nErro no arquivo de backup 'dump.sql': " + e.getMessage());
+        }
+        catch (IOException e) {
+            TelaInicial.getLog("\n**** ATEN\u00c7\u00c3O ****\nErro no arquivo de backup 'dump.sql': " + e.getMessage());
             e.printStackTrace();
-        } catch (InterruptedException e) {
-            getLog("\n**** ATENÇÃO ****\nAção interrompida inesperadamente: " + e.getMessage());
+        }
+        catch (InterruptedException e) {
+            TelaInicial.getLog("\n**** ATEN\u00c7\u00c3O ****\nA\u00e7\u00e3o interrompida inesperadamente: " + e.getMessage());
             e.printStackTrace();
-        } catch (Exception e) {
-            getLog("\n**** ATENÇÃO ****\nErro inesperado: " + e.getMessage());
+        }
+        catch (Exception e) {
+            TelaInicial.getLog("\n**** ATEN\u00c7\u00c3O ****\nErro inesperado: " + e.getMessage());
             e.printStackTrace();
         }
     }
@@ -343,42 +276,25 @@ public class TelaInicial extends javax.swing.JFrame {
         txtLogError.setText(txtLogError.getText() + texto + "\n");
     }
 
-    public static void main(String args[]) {
+    public static void main(String[] args) {
         try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Windows".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
+            for (UIManager.LookAndFeelInfo info : UIManager.getInstalledLookAndFeels()) {
+                if (!"Windows".equals(info.getName())) continue;
+                UIManager.setLookAndFeel(info.getClassName());
+                break;
             }
-
-        } catch (ClassNotFoundException | InstantiationException | IllegalAccessException | javax.swing.UnsupportedLookAndFeelException ex) {
-            java.util.logging.Logger.getLogger(TelaInicial.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
         }
-
-        java.awt.EventQueue.invokeLater(() -> {
+        catch (ClassNotFoundException | IllegalAccessException | InstantiationException | UnsupportedLookAndFeelException ex) {
+            Logger.getLogger(TelaInicial.class.getName()).log(Level.SEVERE, null, ex);
+        }
+        EventQueue.invokeLater(() -> {
             try {
                 new TelaInicial().setVisible(true);
-            } catch (Exception ex) {
+            }
+            catch (Exception ex) {
                 Logger.getLogger(TelaInicial.class.getName()).log(Level.SEVERE, null, ex);
             }
         });
     }
-
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JButton btnExportar;
-    private javax.swing.JButton btnImportar;
-    private javax.swing.JLabel jLabel2;
-    private javax.swing.JLabel jLabel3;
-    private javax.swing.JLabel jLabel4;
-    private javax.swing.JLabel jLabel5;
-    private javax.swing.JPanel jPanel1;
-    private javax.swing.JPanel jPanel2;
-    private javax.swing.JScrollPane jScrollPane1;
-    private javax.swing.JLabel lblCaminhoArq;
-    public static javax.swing.JLabel lblImg;
-    public static javax.swing.JProgressBar progressBarDescricao;
-    public static javax.swing.JProgressBar progressBarValor;
-    private static javax.swing.JTextArea txtLogError;
-    // End of variables declaration//GEN-END:variables
 }
+

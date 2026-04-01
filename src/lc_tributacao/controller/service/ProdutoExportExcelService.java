@@ -11,165 +11,127 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.swing.JOptionPane;
-import static lc_tributacao.controller.conexao.GenericMysqlDAO.dataBase;
 import lc_tributacao.model.entities.Produto;
-import static lc_tributacao.util.Versao.getVersaoPrograma;
-import static lc_tributacao.view.TelaInicial.getLog;
-import static lc_tributacao.view.TelaInicial.progressBarValor;
+import lc_tributacao.util.Versao;
+import lc_tributacao.view.TelaInicial;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
-import org.apache.poi.ss.usermodel.Workbook;
 
-/**
- *
- * @author Rafael Nunes
- */
 public class ProdutoExportExcelService {
-
     private Connection conn = null;
-    private final List<Produto> listaProdutos = new ArrayList<>();
+    private final List<Produto> listaProdutos = new ArrayList<Produto>();
 
     public ProdutoExportExcelService(Connection conn) throws SQLException, IOException {
         this.conn = conn;
-        getListaDeProdutos();
+        this.getListaDeProdutos();
     }
 
-    public Boolean gerarProdutosXls(String filePath) throws IOException, SQLException {
-        if (listaProdutos.size() > 0) {
-            progresso(filePath);
-            return true;
-        } else {
-            getLog("**** ATENÇÃO ****\nNenhum produto encontrado na base: '" + dataBase + "'");
-            return false;
-        }
-    }
-
-    private void criarProdutosXls(String filePath) throws IOException, SQLException {
-        Workbook workbook = null;
-        FileOutputStream fileOut = null;
-
-        try {
-            workbook = new HSSFWorkbook();
-            fileOut = new FileOutputStream(filePath);
-            Sheet sheet = workbook.createSheet("Produtos");
-
-            int linhas = listaProdutos.size();
-            progressBarValor.setMaximum(linhas);
-
-            // Crie o cabeçalho da planilha
+    public void gerarProdutosXls(String filePath) throws IOException, SQLException {
+        try (FileOutputStream fileOut = new FileOutputStream(filePath + "\\CLASSIFICAO DE TRIBUTOS.xls");){
+            HSSFWorkbook workbook = new HSSFWorkbook();
+            Sheet sheet = workbook.createSheet("TRIBUTACAO");
+            int linhas = this.listaProdutos.size();
+            TelaInicial.progressBarValor.setMaximum(linhas);
             Row cabecalho = sheet.createRow(0);
             cabecalho.createCell(0).setCellValue("ID_PRODUTO");
             cabecalho.createCell(1).setCellValue("BARRAS");
             cabecalho.createCell(2).setCellValue("NOME");
-            cabecalho.createCell(3).setCellValue("CST");
-            cabecalho.createCell(4).setCellValue("CFOP");
-            cabecalho.createCell(5).setCellValue("NCM");
-            cabecalho.createCell(6).setCellValue("CEST");
-            cabecalho.createCell(7).setCellValue("PIS");
-            cabecalho.createCell(8).setCellValue("COFINS");
-            cabecalho.createCell(9).setCellValue("IPI");
-            cabecalho.createCell(10).setCellValue("ORIGEM");
-            cabecalho.createCell(11).setCellValue("ALIQ_PIS");
-            cabecalho.createCell(12).setCellValue("ALIQ_COFINS");
-            cabecalho.createCell(13).setCellValue("ALIQ_IPI");
-            cabecalho.createCell(14).setCellValue("ICMS_ALIQ");
-            cabecalho.createCell(15).setCellValue("ICMS_ALIQ_RED_BC");
-
-            for (int i = 0; i < linhas; i++) {
-                progressBarValor.setValue(i + 1);
-                Produto produto = listaProdutos.get(i);
+            cabecalho.createCell(3).setCellValue("CFOP");
+            cabecalho.createCell(4).setCellValue("CST");
+            cabecalho.createCell(5).setCellValue("ICMS_ALIQ");
+            cabecalho.createCell(6).setCellValue("ICMS_RED_BC");
+            cabecalho.createCell(7).setCellValue("ICMS_FCP");
+            cabecalho.createCell(8).setCellValue("ICMS_ST");
+            cabecalho.createCell(9).setCellValue("NCM");
+            cabecalho.createCell(10).setCellValue("CCLASTRIB");
+            cabecalho.createCell(11).setCellValue("CEST");
+            cabecalho.createCell(12).setCellValue("PIS");
+            cabecalho.createCell(13).setCellValue("ALIQ_PIS");
+            cabecalho.createCell(14).setCellValue("COFINS");
+            cabecalho.createCell(15).setCellValue("ALIQ_COFINS");
+            cabecalho.createCell(16).setCellValue("IPI");
+            cabecalho.createCell(17).setCellValue("ALIQ_IPI");
+            cabecalho.createCell(18).setCellValue("ORIGEM");
+            cabecalho.createCell(19).setCellValue("ICMS_OBS_FISCAL");
+            cabecalho.createCell(20).setCellValue("GENERO");
+            cabecalho.createCell(21).setCellValue("ICMS_CODIGO_BENEFICIO_FISCAL");
+            for (int i = 0; i < linhas; ++i) {
+                TelaInicial.progressBarValor.setValue(i + 1);
+                Produto p = this.listaProdutos.get(i);
                 Row linha = sheet.createRow(i + 1);
-                linha.createCell(0).setCellValue(produto.getIdProduto());
-                linha.createCell(1).setCellValue(produto.getBarras());
-                linha.createCell(2).setCellValue(produto.getNome());
-                linha.createCell(3).setCellValue(produto.getCst());
-                linha.createCell(4).setCellValue(produto.getCfop());
-                linha.createCell(5).setCellValue(produto.getNcm());
-                linha.createCell(6).setCellValue(produto.getCest());
-                linha.createCell(7).setCellValue(produto.getPis());
-                linha.createCell(8).setCellValue(produto.getCofins());
-                linha.createCell(9).setCellValue(produto.getIpi());
-                linha.createCell(10).setCellValue(produto.getOrigem());
-                linha.createCell(11).setCellValue(produto.getPisAliq());
-                linha.createCell(12).setCellValue(produto.getCofinsAliq());
-                linha.createCell(13).setCellValue(produto.getIpiAliq());
-                linha.createCell(14).setCellValue(produto.getIcmsAliq());
-                linha.createCell(15).setCellValue(produto.getIcmsAliqRedBc());
-                System.out.println("Produtos escritos --> " + produto);
+                linha.createCell(0).setCellValue(p.getIdProduto().intValue());
+                linha.createCell(1).setCellValue(p.getBarras());
+                linha.createCell(2).setCellValue(p.getNome());
+                linha.createCell(3).setCellValue(p.getCfop());
+                linha.createCell(4).setCellValue(p.getCst());
+                linha.createCell(5).setCellValue(p.getIcmsAliq());
+                linha.createCell(6).setCellValue(p.getIcmsAliqRedBc());
+                linha.createCell(7).setCellValue(p.getIcmsFcpAliq());
+                linha.createCell(8).setCellValue(p.getIcmsStAliq());
+                linha.createCell(9).setCellValue(p.getNcm());
+                linha.createCell(10).setCellValue(p.getCclasstrib());
+                linha.createCell(11).setCellValue(p.getCest());
+                linha.createCell(12).setCellValue(p.getPis());
+                linha.createCell(13).setCellValue(p.getPisAliq());
+                linha.createCell(14).setCellValue(p.getCofins());
+                linha.createCell(15).setCellValue(p.getCofinsAliq());
+                linha.createCell(16).setCellValue(p.getIpi());
+                linha.createCell(17).setCellValue(p.getIpiAliq());
+                linha.createCell(18).setCellValue(p.getOrigem());
+                linha.createCell(19).setCellValue(p.getIcmsObsFiscal());
+                linha.createCell(20).setCellValue(p.getGenero());
+                linha.createCell(21).setCellValue(p.getIcmsCodigoBeneficioFiscal() == null ? "" : p.getIcmsCodigoBeneficioFiscal());
             }
-
             workbook.write(fileOut);
-            JOptionPane.showMessageDialog(null, "Tabela exportada com sucesso! \n\n<html><b>Caminho:</b> " + filePath + "\\CLASSIFICAO DE TRIBUTOS.xls</html>", getVersaoPrograma(), JOptionPane.INFORMATION_MESSAGE);
-            getLog("\n**** RESULTADO EXPORTAÇÃO ****\nQuantidade de produtos: " + listaProdutos.size());
-
-        } finally {
-            fileOut.close();
-            workbook.close();
+            JOptionPane.showMessageDialog(null, "Tabela exportada com sucesso! \n\n<html><b>Caminho:</b> " + filePath + "\\CLASSIFICAO DE TRIBUTOS.xls</html>", Versao.getVersaoPrograma(), 1);
+            TelaInicial.getLog("\n**** RESULTADO EXPORTA\u00c7\u00c3O ****\nQuantidade de produtos: " + this.listaProdutos.size());
         }
     }
 
     private List<Produto> getListaDeProdutos() throws SQLException {
-        PreparedStatement pstm = conn.prepareStatement("SELECT\n"
-                + "P.id as ID_PRODUTO,\n"
-                + "P.codigo_barras as BARRAS,\n"
-                + "P.NOME,\n"
-                + "c.codigotributario as CST,\n"
-                + "cf.codigocfop as CFOP,\n"
-                + "N.CODIGO AS NCM,\n"
-                + "CEST.CEST AS CEST,\n"
-                + "TRIB_PISSAIDA AS PIS,\n"
-                + "TRIB_COFINSSAIDA AS COFINS,\n"
-                + "TRIB_IPISAIDA AS IPI,\n"
-                + "p.origem_produto as ORIGEM,\n"
-                + "p.trib_genero AS GENERO,\n"
-                + "TRIB_PISALIQSAIDA AS ALIQ_PIS,\n"
-                + "TRIB_COFINSALIQSAIDA AS ALIQ_COFINS,\n"
-                + "TRIB_IPIALIQSAIDA AS ALIQ_IPI,\n"
-                + "TRIB_ICMSALIQSAIDA AS ICMS_ALIQ,\n"
-                + "trib_icmsaliqredbasecalcsaida AS ICMS_RED_BASE_CALC\n"
-                + "FROM PRODUTO P\n"
-                + "INNER JOIN CST C ON P.ID_CST = C.ID\n"
-                + "INNER JOIN CFOP CF ON P.ID_CFOP = CF.ID\n"
-                + "INNER JOIN NCM N ON P.ID_NCM = N.ID\n"
-                + "INNER JOIN CEST CEST ON CEST.ID = P.ID_CEST\n"
-                + "ORDER BY p.id;");
+        String sql = "SELECT p.id as ID_PRODUTO, p.codigo_barras as BARRAS, p.nome as NOME, IFNULL(cf.codigocfop, '5102') as CFOP,IFNULL(cs.codigotributario, '102') as CST,IFNULL(g.icms_saida_aliquota, 0.0000) as ICMS_ALIQ, IFNULL(g.icms_saida_aliquota_red_base_calc, 0.0000) as ICMS_RED_BC, IFNULL(g.icms_fcp_aliquota, 0.0000) as ICMS_FCP, IFNULL(g.icms_st_aliquota, 0.0000) as ICMS_ST, IFNULL(n.codigo, '00000000') as NCM, IF(clas.cclasstrib IS NULL,'',clas.cclasstrib) AS CCLASTRIB, IFNULL(ce.cest, '0000000') as CEST, IFNULL(g.pis_saida, '07') as PIS, IFNULL(g.pis_saida_aliquota, 0.0000) as ALIQ_PIS, IFNULL(g.cofins_saida, '07') as COFINS, IFNULL(g.cofins_saida_aliquota, 0.0000) as ALIQ_COFINS, IFNULL(g.ipi_cst, '') as IPI, IFNULL(g.ipi_aliquota, 0.0000) as ALIQ_IPI, IFNULL(g.origem, IFNULL(p.origem_produto,'0')) as ORIGEM, IFNULL(g.icms_observacao_fiscal, IFNULL(p.trib_icmsobs,'')) as ICMS_OBS, IFNULL(g.genero, IFNULL(p.trib_genero,'')) as GENERO, IFNULL(g.icms_codigo_beneficio_fiscal, '') as ICMS_CODIGO_BENEFICIO_FISCAL FROM produto p LEFT JOIN grupotributacao g ON g.id = p.id_grupotributacao LEFT JOIN grupotributacaocclasstrib clas ON clas.id_grupotributacao = g.id LEFT JOIN cfop cf ON g.id_cfop = cf.id LEFT JOIN cst cs ON g.id_cst = cs.id LEFT JOIN ncm n ON g.id_ncm = n.id LEFT JOIN cest ce ON g.id_cest = ce.id WHERE p.ativo = 1 ORDER BY p.id;";
+        PreparedStatement pstm = this.conn.prepareStatement(sql);
         ResultSet rs = pstm.executeQuery();
-
         while (rs.next()) {
             Produto prod = new Produto();
             prod.setIdProduto(rs.getInt("ID_PRODUTO"));
             prod.setBarras(rs.getString("BARRAS"));
             prod.setNome(rs.getString("NOME"));
-            prod.setCst(rs.getString("CST"));
             prod.setCfop(rs.getString("CFOP"));
+            prod.setCst(rs.getString("CST"));
+            prod.setIcmsAliq(rs.getDouble("ICMS_ALIQ"));
+            prod.setIcmsAliqRedBc(rs.getDouble("ICMS_RED_BC"));
+            prod.setIcmsFcpAliq(rs.getDouble("ICMS_FCP"));
+            prod.setIcmsStAliq(rs.getDouble("ICMS_ST"));
             prod.setNcm(rs.getString("NCM"));
+            prod.setCclasstrib(rs.getString("CCLASTRIB"));
             prod.setCest(rs.getString("CEST"));
             prod.setPis(rs.getString("PIS"));
-            prod.setCofins(rs.getString("COFINS"));
-            prod.setIpi(rs.getString("IPI"));
-            prod.setOrigem(rs.getString("ORIGEM"));
-            prod.setGenero(rs.getString("GENERO"));
             prod.setPisAliq(rs.getDouble("ALIQ_PIS"));
+            prod.setCofins(rs.getString("COFINS"));
             prod.setCofinsAliq(rs.getDouble("ALIQ_COFINS"));
+            prod.setIpi(rs.getString("IPI"));
             prod.setIpiAliq(rs.getDouble("ALIQ_IPI"));
-            prod.setIcmsAliq(rs.getDouble("ICMS_ALIQ"));
-            prod.setIcmsAliqRedBc(rs.getDouble("ICMS_RED_BASE_CALC"));
-            listaProdutos.add(prod);
+            prod.setOrigem(rs.getString("ORIGEM"));
+            prod.setIcmsObsFiscal(rs.getString("ICMS_OBS"));
+            prod.setGenero(rs.getString("GENERO"));
+            prod.setIcmsCodigoBeneficioFiscal(rs.getString("ICMS_CODIGO_BENEFICIO_FISCAL"));
+            this.listaProdutos.add(prod);
         }
-
-        return listaProdutos;
+        return this.listaProdutos;
     }
 
-    public void progresso(String filePath) {
+    public void progresso(final String filePath) {
         ExecutorService d = Executors.newFixedThreadPool(1);
-        d.execute(new Thread() {
+        d.execute(new Thread(){
 
             @Override
             public void run() {
                 try {
-                    criarProdutosXls(filePath + "\\CLASSIFICAO DE TRIBUTOS.xls");
-                } catch (Exception e) {
+                    ProdutoExportExcelService.this.gerarProdutosXls(filePath);
+                }
+                catch (Exception e) {
                     e.printStackTrace();
                     System.exit(0);
                 }
@@ -178,3 +140,4 @@ public class ProdutoExportExcelService {
         d.shutdown();
     }
 }
+

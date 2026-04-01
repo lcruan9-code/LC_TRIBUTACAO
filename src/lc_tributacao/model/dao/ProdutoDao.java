@@ -1,471 +1,420 @@
 package lc_tributacao.model.dao;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.InputStreamReader;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.swing.JOptionPane;
-import lc_tributacao.controller.conexao.exceptions.Exceptions;
-import lc_tributacao.model.entities.Cest;
-import lc_tributacao.model.entities.GrupoTributacao;
-import lc_tributacao.model.entities.Ncm;
+import lc_tributacao.controller.conexao.GenericMysqlDAO;
 import lc_tributacao.model.entities.Produto;
 import lc_tributacao.util.DataHora;
+import lc_tributacao.util.Versao;
 import lc_tributacao.view.TelaInicial;
-import static lc_tributacao.view.TelaInicial.getLog;
-import static lc_tributacao.util.Versao.getVersaoPrograma;
-import static lc_tributacao.view.TelaInicial.progressBarDescricao;
-import static lc_tributacao.view.TelaInicial.progressBarValor;
 
-/**
- *
- * @author Rafael Nunes
- */
 public class ProdutoDao {
-
     private Connection conn = null;
+    private boolean idxTtIdProduto = false;
+    private boolean idxTtCest = false;
+    private boolean idxTtNcm = false;
+    private boolean idxTtCst = false;
+    private boolean idxTtCfop = false;
+    private boolean idxCestCest = false;
+    private boolean idxNcmCodigo = false;
+    private boolean idxCstCodigo = false;
+    private boolean idxCfopCodigo = false;
 
     public ProdutoDao(Connection conn) throws SQLException {
         this.conn = conn;
     }
 
-    private final List<Integer> listaGrupoDeTributacao = new ArrayList<>();
-    private final List<Integer> listaCest = new ArrayList<>();
-    private final List<Integer> listaNcm = new ArrayList<>();
-
-    public void iniciarProcesso(List<Produto> listaProdutos, List<Cest> listaCests, List<Ncm> listaDeNcms, List<GrupoTributacao> listaGrupos) {
+    public void iniciarProcesso(final List<Produto> listaProdutos) {
+        TelaInicial.progressBarValor.setMinimum(0);
+        TelaInicial.progressBarValor.setMaximum(100);
+        TelaInicial.progressBarValor.setValue(0);
+        TelaInicial.progressBarDescricao.setValue(0);
+        TelaInicial.progressBarDescricao.setString("Iniciando processo...");
         ExecutorService d = Executors.newFixedThreadPool(1);
-        d.execute(new Thread() {
+        d.execute(new Thread(){
 
             @Override
             public void run() {
                 try {
-                    InserirProdutosNaTabelaTemp(listaProdutos);
-                    inserirNovosCESTs(listaCests);
-                    inserirNovosNCMs(listaDeNcms);
-                    inserirNovosGruposDeTributacaoBancoPrincipal(listaGrupos);
-                    executarAcoesNoBancoPrincipal();
-                    JOptionPane.showMessageDialog(null, "Produtos atualizados com sucesso!", getVersaoPrograma(), JOptionPane.INFORMATION_MESSAGE);
-                } catch (Exception e) {
+                    TelaInicial.progressBarDescricao.setString("Realizando backup...");
+                    TelaInicial.progressBarDescricao.setValue(5);
+                    TelaInicial.progressBarValor.setValue(5);
+                    ProdutoDao.this.realizarBackupAntesDoProcesso();
+                    TelaInicial.progressBarDescricao.setString("Importando planilha...");
+                    TelaInicial.progressBarDescricao.setValue(10);
+                    TelaInicial.progressBarValor.setValue(10);
+                    ProdutoDao.this.inserirProdutosNaTabelaTemp(listaProdutos);
+                    TelaInicial.progressBarDescricao.setString("Otimizando (\u00edndices tempor\u00e1rios)...");
+                    TelaInicial.progressBarDescricao.setValue(15);
+                    TelaInicial.progressBarValor.setValue(15);
+                    ProdutoDao.this.criarIndicesTemporariosImportacao();
+                    ProdutoDao.this.inserirNcmsFaltantes();
+                    ProdutoDao.this.inserirCestsFaltantes();
+                    ProdutoDao.this.updateProdutosIdNCM();
+                    ProdutoDao.this.updateProdutosIdCEST();
+                    ProdutoDao.this.updateProdutosIdCST_DIRETO();
+                    ProdutoDao.this.updateProdutosIdCFOP_DIRETO();
+                    ProdutoDao.this.updateProdutosOrigem();
+                    ProdutoDao.this.updateProdutosGenero();
+                    ProdutoDao.this.updateProdutosPisEAliquota();
+                    ProdutoDao.this.updateProdutosCofinsEAliquota();
+                    ProdutoDao.this.updateProdutosIpiEAliquota();
+                    ProdutoDao.this.updateProdutosAliquotaIcms();
+                    ProdutoDao.this.updateProdutosAliquotaIcmsReducaoBaseCalculo();
+                    ProdutoDao.this.updateProdutosAliquotaIcmsFcp();
+                    ProdutoDao.this.updateProdutosObsFiscal();
+                    ProdutoDao.this.recriarGruposTributacao();
+                    ProdutoDao.this.updateProdutosIdGrupoTributacaoRobusto();
+                    ProdutoDao.this.recriarIbsCbs();
+                    TelaInicial.progressBarValor.setValue(100);
+                    TelaInicial.progressBarDescricao.setValue(100);
+                    TelaInicial.progressBarDescricao.setString("Conclu\u00eddo");
+                    JOptionPane.showMessageDialog(null, "Processo conclu\u00eddo com sucesso!", Versao.getVersaoPrograma(), 1);
+                }
+                catch (Exception e) {
                     e.printStackTrace();
+                    TelaInicial.progressBarDescricao.setString("Erro");
+                    JOptionPane.showMessageDialog(null, "Erro no processo:\n\n" + e.getMessage(), Versao.getVersaoPrograma(), 0);
                     System.exit(0);
+                }
+                finally {
+                    try {
+                        ProdutoDao.this.removerIndicesTemporariosImportacao();
+                    }
+                    catch (Exception ex) {
+                        TelaInicial.getLog("Aviso: falha ao remover \u00edndices tempor\u00e1rios: " + ex.getMessage());
+                    }
                 }
             }
         });
         d.shutdown();
     }
 
-    private void executarAcoesNoBancoPrincipal() throws SQLException {
-        progressBarDescricao.setString("Atualizando produtos na base principal");
-        getLog("\n**** RESULTADO ****\n-> Inseridos");
-        ncmsInseridos();
-        cestsInseridos();
-        gruposDeTributacaoInseridos();
-        getLog("-> Atualizados");
-        updateProdutosIdNCM();
-        updateProdutosIdCEST();
-        updateProdutosIdCST();
-        updateProdutosIdCFOP();
-        updateProdutosOrigem();
-        updateProdutosGenero();
-        updateProdutosPisEAliquota();
-        updateProdutosCofinsEAliquota();
-        updateProdutosIpiEAliquota();
-        updateProdutosIdGrupoTributacao();
-        updateProdutosAliquotaIcms();
-        updateProdutosAliquotaIcmsReducaoBaseCalculo();
-    }
-
-    private void InserirProdutosNaTabelaTemp(List<Produto> listaProdutos) throws SQLException {
-        progressBarDescricao.setValue(20);
-        progressBarDescricao.setString("Importando produtos do arquivo Excel");
-
-        int totalProdutos = listaProdutos.size();
+    private void inserirProdutosNaTabelaTemp(List<Produto> listaProdutos) throws SQLException {
+        block27: {
+            try (PreparedStatement p = this.conn.prepareStatement("ALTER TABLE tributacaotemp ADD COLUMN icms_codigo_beneficio_fiscal VARCHAR(10) DEFAULT ''");){
+                p.execute();
+                TelaInicial.getLog("Coluna adicionada: tributacaotemp.icms_codigo_beneficio_fiscal");
+            }
+            catch (SQLException ex) {
+                if (ex.getMessage() != null && ex.getMessage().toLowerCase().contains("duplicate column")) break block27;
+                throw ex;
+            }
+        }
+        TelaInicial.progressBarDescricao.setValue(20);
+        TelaInicial.progressBarDescricao.setString("Importando produtos do Excel");
+        int total = listaProdutos.size();
         int progresso = 0;
-
-        try (PreparedStatement pstm = conn.prepareStatement("INSERT INTO tributacaotemp(id_produto, barras, nome, cst, cfop, ncm, cest, pis, cofins, ipi, origem, genero, pis_aliq, cofins_aliq, ipi_aliq, icms_aliq, icms_aliq_red_bc, data_hora) "
-                + "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
-
-            for (Produto produto : listaProdutos) {
-                pstm.setInt(1, produto.getIdProduto());
-                pstm.setString(2, produto.getBarras());
-                pstm.setString(3, produto.getNome());
-                pstm.setString(4, produto.getCst());
-                pstm.setString(5, produto.getCfop());
-                pstm.setString(6, produto.getNcm());
-                pstm.setString(7, produto.getCest());
-                pstm.setString(8, produto.getPis());
-                pstm.setString(9, produto.getCofins());
-                pstm.setString(10, produto.getIpi());
-                pstm.setString(11, produto.getOrigem());
-                pstm.setString(12, produto.getGenero());
-                pstm.setDouble(13, produto.getPisAliq());
-                pstm.setDouble(14, produto.getCofinsAliq());
-                pstm.setDouble(15, produto.getIpiAliq());
-                pstm.setDouble(16, produto.getIcmsAliq());
-                pstm.setDouble(17, produto.getIcmsAliqRedBc());
-                pstm.setString(18, DataHora.getDataHoraAtual());
+        String sql = "INSERT INTO tributacaotemp(id_produto, barras, nome, cfop, cst, icms_aliq, icms_aliq_red_bc, icms_fcp_aliq, icms_st_aliq, ncm, cclasstrib, cest, pis, pis_aliq, cofins, cofins_aliq, ipi, ipi_aliq, origem, icms_obs_fiscal, genero, icms_codigo_beneficio_fiscal, data_hora) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        try (PreparedStatement pstm = this.conn.prepareStatement(sql);){
+            for (Produto p : listaProdutos) {
+                pstm.setInt(1, p.getIdProduto());
+                pstm.setString(2, p.getBarras());
+                pstm.setString(3, p.getNome());
+                pstm.setString(4, p.getCfop());
+                pstm.setString(5, p.getCst());
+                pstm.setDouble(6, p.getIcmsAliq() != null ? p.getIcmsAliq() : 0.0);
+                pstm.setDouble(7, p.getIcmsAliqRedBc() != null ? p.getIcmsAliqRedBc() : 0.0);
+                pstm.setDouble(8, p.getIcmsFcpAliq() != null ? p.getIcmsFcpAliq() : 0.0);
+                pstm.setDouble(9, p.getIcmsStAliq() != null ? p.getIcmsStAliq() : 0.0);
+                pstm.setString(10, p.getNcm());
+                pstm.setString(11, p.getCclasstrib());
+                pstm.setString(12, p.getCest());
+                pstm.setString(13, p.getPis());
+                pstm.setDouble(14, p.getPisAliq() != null ? p.getPisAliq() : 0.0);
+                pstm.setString(15, p.getCofins());
+                pstm.setDouble(16, p.getCofinsAliq() != null ? p.getCofinsAliq() : 0.0);
+                pstm.setString(17, p.getIpi());
+                pstm.setDouble(18, p.getIpiAliq() != null ? p.getIpiAliq() : 0.0);
+                pstm.setString(19, p.getOrigem());
+                pstm.setString(20, p.getIcmsObsFiscal());
+                pstm.setString(21, p.getGenero());
+                pstm.setString(22, p.getIcmsCodigoBeneficioFiscal());
+                pstm.setString(23, DataHora.getDataHoraAtual());
                 pstm.executeUpdate();
-
-                // Atualiza a barra de progresso de valor
-                progresso++;
-                progressBarValor.setValue((int) Math.round((double) progresso / totalProdutos * 100));
+                TelaInicial.progressBarValor.setValue((int)Math.round((double)(++progresso) / (double)total * 100.0));
             }
         }
     }
 
-    private void inserirNovosGruposDeTributacaoBancoPrincipal(List<GrupoTributacao> listaGrupos) throws SQLException {
-        progressBarDescricao.setValue(80);
-        progressBarDescricao.setString("Criando novos Grupos de Tributação");
-
-        int totalGrupos = listaGrupos.size();
-        int progresso = 0;
-        
-        try (PreparedStatement pstm = conn.prepareStatement("INSERT INTO grupotributacao(nome, uf, id_estado, id_ncm, id_cest, id_cst, id_cfop, id_cfop_bonificacao, id_cfop_devolucao, id_cfop_transferencia, ncm, origem, genero, icms_saida_aliquota, icms_saida_aliquota_red_base_calc, icms_fcp_aliquota, icms_observacao_fiscal, icms_difererimento_aliquota, icms_desonerado_aliquota, icms_st_aliquota, icms_st_red_base_calc_aliquota, icms_isencao_aliquota, icms_iva, icms_codigo_beneficio_fiscal, pis_saida, pis_saida_aliquota, pis_nri, cofins_saida, cofins_saida_aliquota, cofins_nri, ipi_cst, ipi_ex, ipi_aliquota, ipi_codigo_enquadramento, preco_cmv, imendes_codigo_grupo, imendes_codigo_regra, imendes_datahora_alteracao, datahora_alteracao, ativo) "
-                + "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);", Statement.RETURN_GENERATED_KEYS)) {
-
-            for (GrupoTributacao grupo : listaGrupos) {
-                pstm.setString(1, grupo.getNome());
-                pstm.setString(2, grupo.getUf());
-                pstm.setInt(3, grupo.getIdEstado());
-                pstm.setInt(4, grupo.getIdNcm());
-                pstm.setInt(5, grupo.getIdCest());
-                pstm.setInt(6, grupo.getIdCst());
-                pstm.setInt(7, grupo.getIdCfop());
-                pstm.setInt(8, grupo.getIdCfopBonificacao());
-                pstm.setInt(9, grupo.getIdCfopDevolucao());
-                pstm.setInt(10, grupo.getIdCfopTransferencia());
-                pstm.setString(11, grupo.getNcm());
-                pstm.setString(12, grupo.getOrigem());
-                pstm.setString(13, grupo.getGenero());
-                pstm.setDouble(14, grupo.getIcmsSaidaAliquota());
-                pstm.setDouble(15, grupo.getIcmsSaidaAliquotaRedBaseCalc());
-                pstm.setDouble(16, grupo.getIcmsFcpAliquota());
-                pstm.setString(17, grupo.getIcmsObservacaoFiscal());
-                pstm.setDouble(18, grupo.getIcmsDifererimentoAliquota());
-                pstm.setDouble(19, grupo.getIcmsDesoneradoAliquota());
-                pstm.setDouble(20, grupo.getIcmsStAliquota());
-                pstm.setDouble(21, grupo.getIcmsStRedBaseCalcAliquota());
-                pstm.setDouble(22, grupo.getIcmsIsencaoAliquota());
-                pstm.setDouble(23, grupo.getIcmsIva());
-                pstm.setString(24, grupo.getIcmsCodigoBeneficioFiscal());
-                pstm.setString(25, grupo.getPisSaida());
-                pstm.setDouble(26, grupo.getPisSaidaAliquota());
-                pstm.setString(27, grupo.getPisNri());
-                pstm.setString(28, grupo.getCofinsSaida());
-                pstm.setDouble(29, grupo.getCofinsSaidaAliquota());
-                pstm.setString(30, grupo.getCofinsNri());
-                pstm.setString(31, grupo.getIpiCst());
-                pstm.setString(32, grupo.getIpiEx());
-                pstm.setDouble(33, grupo.getIpiAliquota());
-                pstm.setString(34, grupo.getIpiCodigoEnquadramento());
-                pstm.setDouble(35, grupo.getPrecoCmv());
-                pstm.setString(36, grupo.getImendesCodigoGrupo());
-                pstm.setString(37, grupo.getImendesCodigoRegra());
-                pstm.setString(38, grupo.getImendesDatahoraAlteracao());
-                pstm.setString(39, grupo.getDatahoraAlteracao());
-                pstm.setInt(40, grupo.getAtivo());
-                int linhas = pstm.executeUpdate();
-
-                // Logica para setar a ID do retorno do grupo de tributacao inserido.
-                if (linhas > 0) {
-                    ResultSet rs = pstm.getGeneratedKeys();
-                    if (rs.next()) {
-                        grupo.setId(rs.getInt(1));
-                    }
-                    rs.close();
-                } else {
-                    throw new Exceptions("Erro inesperado! \n\n\nNenhuma linha efetada!");
+    private boolean indexExiste(String tabela, String indice) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?";
+        try (PreparedStatement pstm = this.conn.prepareStatement(sql)) {
+            pstm.setString(1, tabela);
+            pstm.setString(2, indice);
+            try (ResultSet rs = pstm.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1) > 0;
                 }
-
-                listaGrupoDeTributacao.add(1);
-                System.out.println("NOVO GRUPO: " + grupo);
-                
-                // Atualiza a barra de progresso de valor
-                progresso++;
-                progressBarValor.setValue((int) Math.round((double) progresso / totalGrupos * 100));
             }
+        }
+        return false;
+    }
+
+    private boolean criarIndiceSeNaoExistir(String tabela, String indice, String colunas) throws SQLException {
+        if (this.indexExiste(tabela, indice)) {
+            return false;
+        }
+        String sql = "CREATE INDEX " + indice + " ON " + tabela + " (" + colunas + ")";
+        try (PreparedStatement pstm = this.conn.prepareStatement(sql);){
+            pstm.execute();
+            boolean bl = true;
+            return bl;
         }
     }
 
-    private void inserirNovosNCMs(List<Ncm> listaDeNcms) throws SQLException {
-        progressBarDescricao.setValue(60);
-        progressBarDescricao.setString("Importando novos NCMs");
-
-        int totalNcms = listaDeNcms.size();
-        int progresso = 0;
-        
-        try (PreparedStatement pstm = conn.prepareStatement("INSERT INTO ncm(codigo, ex, descricao, aliquota_nacional, aliquota_internacional, aliquota_estadual, aliquota_municipal, vigenciainicio, vigenciafim, chave, versao, ativo) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
-
-            int linhas = 0;
-
-            for (Ncm ncm : listaDeNcms) {
-                pstm.setString(1, ncm.getCodigo());
-                pstm.setString(2, ncm.getEx());
-                pstm.setString(3, ncm.getDescricao());
-                pstm.setDouble(4, ncm.getAliquotaNacional());
-                pstm.setDouble(5, ncm.getAliquotaInternacional());
-                pstm.setDouble(6, ncm.getAliquotaEstadual());
-                pstm.setDouble(7, ncm.getAliquotaMunicipal());
-                pstm.setString(8, ncm.getVigenciaInicio());
-                pstm.setString(9, ncm.getVigenciaFim());
-                pstm.setString(10, ncm.getChave());
-                pstm.setString(11, ncm.getVersao());
-                pstm.setInt(12, ncm.getAtivo());
-                linhas = pstm.executeUpdate();
-
-                if (linhas > 0) {
-                    ResultSet rs = pstm.getGeneratedKeys();
-                    if (rs.next()) {
-                        ncm.setId(rs.getInt(1));
-                    }
-                    rs.close();
-                } else {
-                    throw new Exceptions("Erro inesperado! \n\n\nNenhuma linha efetada!");
-                }
-
-                listaNcm.add(1);
-                System.out.println("NOVO NCM: " + ncm);
-                
-                progresso++;
-                progressBarValor.setValue((int) Math.round((double) progresso / totalNcms * 100));
-            }
+    private void droparIndiceSeExistir(String tabela, String indice) throws SQLException {
+        if (!this.indexExiste(tabela, indice)) {
+            return;
+        }
+        String sql = "DROP INDEX " + indice + " ON " + tabela;
+        try (PreparedStatement pstm = this.conn.prepareStatement(sql);){
+            pstm.execute();
         }
     }
 
-    private void inserirNovosCESTs(List<Cest> listaCests) throws SQLException {
-        progressBarDescricao.setValue(40);
-        progressBarDescricao.setString("Importando novos CESTs");
+    private void criarIndicesTemporariosImportacao() throws SQLException {
+        this.idxTtIdProduto = this.criarIndiceSeNaoExistir("tributacaotemp", "idx_tt_id_produto", "id_produto");
+        this.idxTtCest = this.criarIndiceSeNaoExistir("tributacaotemp", "idx_tt_cest", "cest");
+        this.idxTtNcm = this.criarIndiceSeNaoExistir("tributacaotemp", "idx_tt_ncm", "ncm");
+        this.idxTtCst = this.criarIndiceSeNaoExistir("tributacaotemp", "idx_tt_cst", "cst");
+        this.idxTtCfop = this.criarIndiceSeNaoExistir("tributacaotemp", "idx_tt_cfop", "cfop");
+        this.idxCestCest = this.criarIndiceSeNaoExistir("cest", "idx_cest_cest", "cest");
+        this.idxNcmCodigo = this.criarIndiceSeNaoExistir("ncm", "idx_ncm_codigo", "codigo");
+        this.idxCstCodigo = this.criarIndiceSeNaoExistir("cst", "idx_cst_codigo", "codigotributario");
+        this.idxCfopCodigo = this.criarIndiceSeNaoExistir("cfop", "idx_cfop_codigo", "codigocfop");
+    }
 
-        int totalCests = listaCests.size();
-        int progresso = 0;
+    private void removerIndicesTemporariosImportacao() throws SQLException {
+        if (this.idxTtIdProduto) {
+            this.droparIndiceSeExistir("tributacaotemp", "idx_tt_id_produto");
+        }
+        if (this.idxTtCest) {
+            this.droparIndiceSeExistir("tributacaotemp", "idx_tt_cest");
+        }
+        if (this.idxTtNcm) {
+            this.droparIndiceSeExistir("tributacaotemp", "idx_tt_ncm");
+        }
+        if (this.idxTtCst) {
+            this.droparIndiceSeExistir("tributacaotemp", "idx_tt_cst");
+        }
+        if (this.idxTtCfop) {
+            this.droparIndiceSeExistir("tributacaotemp", "idx_tt_cfop");
+        }
+        if (this.idxCestCest) {
+            this.droparIndiceSeExistir("cest", "idx_cest_cest");
+        }
+        if (this.idxNcmCodigo) {
+            this.droparIndiceSeExistir("ncm", "idx_ncm_codigo");
+        }
+        if (this.idxCstCodigo) {
+            this.droparIndiceSeExistir("cst", "idx_cst_codigo");
+        }
+        if (this.idxCfopCodigo) {
+            this.droparIndiceSeExistir("cfop", "idx_cfop_codigo");
+        }
+    }
 
-        try (PreparedStatement pstm = conn.prepareStatement("INSERT INTO cest(cest, ncm, descricao) "
-                + "VALUES (?, ?, ?);", Statement.RETURN_GENERATED_KEYS)) {
+    private void inserirNcmsFaltantes() throws SQLException {
+        TelaInicial.progressBarDescricao.setValue(30);
+        TelaInicial.progressBarDescricao.setString("Inserindo NCMs faltantes");
+        String sql = "INSERT INTO ncm(codigo, ex, descricao, aliquota_nacional, aliquota_internacional, aliquota_estadual, aliquota_municipal, vigenciainicio, vigenciafim, chave, versao, ativo) SELECT t.ncm, '', '', 0, 0, 0, 0, NULL, NULL, '', '', 1 FROM tributacaotemp t LEFT JOIN ncm n ON n.codigo = t.ncm WHERE t.ncm IS NOT NULL AND LENGTH(t.ncm)=8 AND t.ncm <> '' AND t.ncm <> '00000000' AND n.id IS NULL GROUP BY t.ncm;";
+        try (PreparedStatement pstm = this.conn.prepareStatement(sql);){
+            int r = pstm.executeUpdate();
+            TelaInicial.getLog("NCM inseridos: " + r);
+        }
+    }
 
-            int linhas = 0;
-
-            for (Cest cest : listaCests) {
-                pstm.setString(1, cest.getCest());
-                pstm.setString(2, cest.getNcm());
-                pstm.setString(3, cest.getDescricao());
-                linhas = pstm.executeUpdate();
-
-                if (linhas > 0) {
-                    ResultSet rs = pstm.getGeneratedKeys();
-                    if (rs.next()) {
-                        cest.setId(rs.getInt(1));
-                    }
-                    rs.close();
-                } else {
-                    throw new Exceptions("Erro inesperado! \n\n\nNenhuma linha efetada!");
-                }
-
-                listaCest.add(1);
-                System.out.println("NOVO CEST: " + cest);
-
-                progresso++;
-                progressBarValor.setValue((int) Math.round((double) progresso / totalCests * 100));
-            }
+    private void inserirCestsFaltantes() throws SQLException {
+        TelaInicial.progressBarDescricao.setValue(35);
+        TelaInicial.progressBarDescricao.setString("Inserindo CESTs faltantes");
+        String sql = "INSERT INTO cest(cest, ncm, descricao) SELECT t.cest, '00000000', '' FROM tributacaotemp t LEFT JOIN cest c ON c.cest = t.cest WHERE t.cest IS NOT NULL AND LENGTH(t.cest)=7 AND t.cest <> '' AND t.cest <> '0000000' AND c.id IS NULL GROUP BY t.cest;";
+        try (PreparedStatement pstm = this.conn.prepareStatement(sql);){
+            int r = pstm.executeUpdate();
+            TelaInicial.getLog("CEST inseridos: " + r);
         }
     }
 
     private void updateProdutosIdNCM() throws SQLException {
-        progressBarDescricao.setValue(82);
-        try (PreparedStatement pstm = conn.prepareStatement(
-                "UPDATE produto p "
-                + "INNER JOIN tributacaotemp pp ON pp.id_produto = p.id "
-                + "INNER JOIN ncm n ON n.codigo = pp.ncm "
-                + "SET p.id_ncm = n.id "
-                + "WHERE p.id_ncm != n.id;")) {
-
-            int resultado = pstm.executeUpdate();
-            TelaInicial.getLog("NCM   : " + resultado);
-
+        TelaInicial.progressBarDescricao.setValue(45);
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id INNER JOIN ncm n ON n.codigo = t.ncm SET p.id_ncm = n.id WHERE p.id_ncm != n.id;");){
+            TelaInicial.getLog("NCM -> produto: " + pstm.executeUpdate());
         }
     }
 
     private void updateProdutosIdCEST() throws SQLException {
-        progressBarDescricao.setValue(84);
-        try (PreparedStatement pstm = conn.prepareStatement(
-                "UPDATE produto p "
-                + "INNER JOIN tributacaotemp pp ON pp.id_produto = p.id "
-                + "INNER JOIN cest c ON c.cest = pp.cest "
-                + "SET p.id_cest = c.id "
-                + "WHERE p.id_cest != c.id;")) {
-
-            int resultado = pstm.executeUpdate();
-            TelaInicial.getLog("CEST  : " + resultado);
-
+        TelaInicial.progressBarDescricao.setValue(50);
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id INNER JOIN cest c ON c.cest = t.cest SET p.id_cest = c.id WHERE t.cest IS NOT NULL AND t.cest <> '' AND t.cest <> '0000000'   AND (p.id_cest IS NULL OR p.id_cest != c.id);");){
+            TelaInicial.getLog("CEST -> produto: " + pstm.executeUpdate());
         }
     }
 
-    private void updateProdutosIdCST() throws SQLException {
-        progressBarDescricao.setValue(86);
-        try (PreparedStatement pstm = conn.prepareStatement(
-                "UPDATE produto p "
-                + "INNER JOIN tributacaotemp t ON t.id_produto = p.id "
-                + "INNER JOIN cst c ON c.codigotributario = t.cst "
-                + "SET p.id_cst = c.id "
-                + "WHERE p.id_cst != c.id;")) {
-
-            int resultado = pstm.executeUpdate();
-            TelaInicial.getLog("CST   : " + resultado);
-
+    private void updateProdutosIdCST_DIRETO() throws SQLException {
+        TelaInicial.progressBarDescricao.setValue(55);
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id INNER JOIN cst c ON CAST(c.codigotributario AS UNSIGNED) = CAST(NULLIF(TRIM(REPLACE(t.cst,'.0','')), '') AS UNSIGNED) SET p.id_cst = c.id WHERE NULLIF(TRIM(REPLACE(t.cst,'.0','')), '') IS NOT NULL   AND (p.id_cst IS NULL OR p.id_cst <> c.id);");){
+            TelaInicial.getLog("CST (direto) -> produto: " + pstm.executeUpdate());
         }
     }
 
-    private void updateProdutosIdCFOP() throws SQLException {
-        progressBarDescricao.setValue(88);
-        try (PreparedStatement pstm = conn.prepareStatement(
-                "UPDATE produto p "
-                + "INNER JOIN tributacaotemp pp ON pp.id_produto = p.id "
-                + "INNER JOIN cfop c ON c.codigocfop = pp.cfop "
-                + "SET p.id_cfop = c.id "
-                + "WHERE p.id_cfop != c.id;")) {
-
-            int resultado = pstm.executeUpdate();
-            TelaInicial.getLog("CFOP  : " + resultado);
-
+    private void updateProdutosIdCFOP_DIRETO() throws SQLException {
+        TelaInicial.progressBarDescricao.setValue(60);
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id INNER JOIN cfop f ON CAST(f.codigocfop AS UNSIGNED) = CAST(NULLIF(TRIM(REPLACE(t.cfop,'.0','')), '') AS UNSIGNED) SET p.id_cfop = f.id WHERE NULLIF(TRIM(REPLACE(t.cfop,'.0','')), '') IS NOT NULL   AND (p.id_cfop IS NULL OR p.id_cfop <> f.id);");){
+            TelaInicial.getLog("CFOP (direto) -> produto: " + pstm.executeUpdate());
         }
     }
 
     private void updateProdutosPisEAliquota() throws SQLException {
-        progressBarDescricao.setValue(90);
-        try (PreparedStatement pstm = conn.prepareStatement(
-                "UPDATE produto p "
-                + "INNER JOIN tributacaotemp t ON t.id_produto = p.id "
-                + "SET p.trib_pissaida = t.pis,"
-                + "p.trib_pisaliqsaida = t.pis_aliq "
-                + "WHERE p.trib_pissaida != t.pis;")) {
-
-            int resultado = pstm.executeUpdate();
-            TelaInicial.getLog("PIS/ALIQUOTA   : " + resultado);
-
+        TelaInicial.progressBarDescricao.setValue(62);
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_pissaida = t.pis, p.trib_pisaliqsaida = t.pis_aliq WHERE (p.trib_pissaida != t.pis OR p.trib_pisaliqsaida != t.pis_aliq);");){
+            TelaInicial.getLog("PIS -> produto: " + pstm.executeUpdate());
         }
     }
 
     private void updateProdutosCofinsEAliquota() throws SQLException {
-        progressBarDescricao.setValue(92);
-        try (PreparedStatement pstm = conn.prepareStatement(
-                "UPDATE produto p "
-                + "INNER JOIN tributacaotemp t ON t.id_produto = p.id "
-                + "SET p.trib_cofinssaida = t.cofins,"
-                + "p.trib_cofinsaliqsaida = t.cofins_aliq "
-                + "WHERE p.trib_cofinssaida != t.cofins;")) {
-
-            int resultado = pstm.executeUpdate();
-            TelaInicial.getLog("COFINS/ALIQUOTA: " + resultado);
-
+        TelaInicial.progressBarDescricao.setValue(64);
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_cofinssaida = t.cofins, p.trib_cofinsaliqsaida = t.cofins_aliq WHERE (p.trib_cofinssaida != t.cofins OR p.trib_cofinsaliqsaida != t.cofins_aliq);");){
+            TelaInicial.getLog("COFINS -> produto: " + pstm.executeUpdate());
         }
     }
 
     private void updateProdutosIpiEAliquota() throws SQLException {
-        progressBarDescricao.setValue(94);
-        try (PreparedStatement pstm = conn.prepareStatement(
-                "UPDATE produto p "
-                + "INNER JOIN tributacaotemp t ON t.id_produto = p.id "
-                + "SET p.trib_ipisaida = t.ipi,"
-                + "p.trib_ipialiqsaida = t.ipi_aliq "
-                + "WHERE p.trib_ipisaida != t.ipi;")) {
-
-            int resultado = pstm.executeUpdate();
-            TelaInicial.getLog("IPI/ALIQUOTA   : " + resultado);
-
+        TelaInicial.progressBarDescricao.setValue(66);
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_ipisaida = t.ipi, p.trib_ipialiqsaida = t.ipi_aliq WHERE (p.trib_ipisaida != t.ipi OR p.trib_ipialiqsaida != t.ipi_aliq);");){
+            TelaInicial.getLog("IPI -> produto: " + pstm.executeUpdate());
         }
     }
 
     private void updateProdutosOrigem() throws SQLException {
-        progressBarDescricao.setValue(95);
-        try (PreparedStatement pstm = conn.prepareStatement(
-                "UPDATE produto p "
-                + "INNER JOIN tributacaotemp t ON t.id_produto = p.id "
-                + "SET p.origem_produto = t.origem "
-                + "WHERE p.origem_produto != t.origem;")) {
-
-            int resultado = pstm.executeUpdate();
-            TelaInicial.getLog("ORIGEM: " + resultado);
-
+        TelaInicial.progressBarDescricao.setValue(68);
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.origem_produto = t.origem WHERE p.origem_produto != t.origem;");){
+            TelaInicial.getLog("ORIGEM -> produto: " + pstm.executeUpdate());
         }
     }
 
     private void updateProdutosGenero() throws SQLException {
-        progressBarDescricao.setValue(96);
-        try (PreparedStatement pstm = conn.prepareStatement(
-                "UPDATE produto p "
-                + "INNER JOIN tributacaotemp t ON t.id_produto = p.id "
-                + "SET p.trib_genero = t.genero "
-                + "WHERE p.trib_genero != t.genero;")) {
-
-            int resultado = pstm.executeUpdate();
-            TelaInicial.getLog("GENERO: " + resultado);
-
+        TelaInicial.progressBarDescricao.setValue(70);
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_genero = t.genero WHERE p.trib_genero != t.genero;");){
+            TelaInicial.getLog("GENERO -> produto: " + pstm.executeUpdate());
         }
     }
 
-    private void updateProdutosIdGrupoTributacao() throws SQLException {
-        progressBarDescricao.setValue(97);
-        progressBarDescricao.setString("Atualização concluída!");
-        try (PreparedStatement pstm = conn.prepareStatement(
-                "UPDATE produto p "
-                + "INNER JOIN grupotributacao g on g.id_cst = p.id_cst "
-                + "AND p.id_cfop = g.id_cfop "
-                + "AND p.trib_pissaida = g.pis_saida "
-                + "AND p.trib_cofinssaida = g.cofins_saida "
-                + "AND p.origem_produto = g.origem "
-                + "SET p.id_grupotributacao = g.id "
-                + "WHERE g.id > 1 "
-                + "AND p.id_grupotributacao != g.id;")) {
-
-            int resultado = pstm.executeUpdate();
-            TelaInicial.getLog("GRUPO TRIBUTACAO: " + resultado);
-        }
-    }
-    
     private void updateProdutosAliquotaIcms() throws SQLException {
-        progressBarDescricao.setValue(98);
-        progressBarDescricao.setString("Atualização concluída!");
-        try (PreparedStatement pstm = conn.prepareStatement(
-                "UPDATE produto p "
-                + "INNER JOIN tributacaotemp g on g.id_produto = p.id "
-                + "SET p.trib_icmsaliqsaida = g.icms_aliq "
-                + "WHERE p.trib_icmsaliqsaida != g.icms_aliq;")) {
-
-            int resultado = pstm.executeUpdate();
-            TelaInicial.getLog("ALIQUOTA ICMS: " + resultado);
+        TelaInicial.progressBarDescricao.setValue(72);
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_icmsaliqsaida = t.icms_aliq WHERE p.trib_icmsaliqsaida != t.icms_aliq;");){
+            TelaInicial.getLog("ICMS -> produto: " + pstm.executeUpdate());
         }
     }
-    
+
     private void updateProdutosAliquotaIcmsReducaoBaseCalculo() throws SQLException {
-        progressBarDescricao.setValue(100);
-        progressBarDescricao.setString("Atualização concluída!");
-        try (PreparedStatement pstm = conn.prepareStatement(
-                "UPDATE produto p "
-                + "INNER JOIN tributacaotemp g on g.id_produto = p.id "
-                + "SET p.trib_icmsaliqredbasecalcsaida = g.icms_aliq_red_bc "
-                + "WHERE p.trib_icmsaliqredbasecalcsaida != g.icms_aliq_red_bc;")) {
-
-            int resultado = pstm.executeUpdate();
-            TelaInicial.getLog("ALIQUOTA ICMS RED BC: " + resultado);
+        TelaInicial.progressBarDescricao.setValue(74);
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_icmsaliqredbasecalcsaida = t.icms_aliq_red_bc WHERE p.trib_icmsaliqredbasecalcsaida != t.icms_aliq_red_bc;");){
+            TelaInicial.getLog("ICMS RED BC -> produto: " + pstm.executeUpdate());
         }
     }
 
-    private void gruposDeTributacaoInseridos() {
-        TelaInicial.getLog("GRUPO TRIB: " + listaGrupoDeTributacao.size() + "\n");
+    private void updateProdutosAliquotaIcmsFcp() throws SQLException {
+        TelaInicial.progressBarDescricao.setValue(76);
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_icmsfcpaliq = t.icms_fcp_aliq WHERE p.trib_icmsfcpaliq != t.icms_fcp_aliq;");){
+            TelaInicial.getLog("ICMS FCP -> produto: " + pstm.executeUpdate());
+        }
     }
 
-    private void cestsInseridos() {
-        TelaInicial.getLog("CEST : " + listaCest.size());
+    private void updateProdutosObsFiscal() throws SQLException {
+        TelaInicial.progressBarDescricao.setValue(78);
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_icmsobs = t.icms_obs_fiscal WHERE IFNULL(p.trib_icmsobs,'') != IFNULL(t.icms_obs_fiscal,'');");){
+            TelaInicial.getLog("OBS FISCAL -> produto: " + pstm.executeUpdate());
+        }
     }
 
-    private void ncmsInseridos() {
-        TelaInicial.getLog("NCM : " + listaNcm.size());
+    private void recriarGruposTributacao() throws SQLException {
+        TelaInicial.progressBarDescricao.setValue(82);
+        TelaInicial.progressBarDescricao.setString("Recriando grupos de tributa\u00e7\u00e3o");
+        try (PreparedStatement del = this.conn.prepareStatement("DELETE FROM grupotributacao WHERE id > 1;");){
+            del.executeUpdate();
+        }
+        try (PreparedStatement ai = this.conn.prepareStatement("ALTER TABLE grupotributacao AUTO_INCREMENT = 1;")) {
+            ai.executeUpdate();
+        }
+        String insert = "INSERT INTO grupotributacao(nome, id_estado, uf, id_ncm, id_cest, id_cfop, id_cfop_bonificacao, id_cfop_devolucao, id_cfop_transferencia, ncm, origem, genero, id_cst, icms_saida_aliquota, icms_saida_aliquota_red_base_calc, pis_saida, cofins_saida, pis_saida_aliquota, cofins_saida_aliquota, ipi_cst, ipi_aliquota, ipi_ex, ipi_codigo_enquadramento, icms_fcp_aliquota, icms_observacao_fiscal, icms_difererimento_aliquota, icms_pode_desonerado, icms_motivo_desonerado, icms_indic_deduz_desonerado, icms_codigo_beneficio_fiscal, pis_nri, cofins_nri, preco_cmv, imendes_codigo_grupo, imendes_codigo_regra, datahora_alteracao, ativo) SELECT CONCAT('NCM ', ncm.codigo,' CST ', cst.codigotributario, ' ICMS ', p.trib_icmsaliqsaida, ' RED BC ICMS ', p.trib_icmsaliqredbasecalcsaida, ' FCP ', p.trib_icmsfcpaliq, ' PIS ', p.trib_pissaida, ' ', p.trib_pisaliqsaida,' COFINS ', p.trib_cofinssaida, ' ', p.trib_cofinsaliqsaida, ' IPI ', p.trib_ipisaida, ' ', p.trib_ipialiqsaida, ' GT: ', p.id_grupotributacao) AS nome, est.id AS id_estado, est.uf AS uf, p.id_ncm, p.id_cest, p.id_cfop, 414, 23, 311, ncm.codigo, p.origem_produto, p.trib_genero, p.id_cst, p.trib_icmsaliqsaida, p.trib_icmsaliqredbasecalcsaida, p.trib_pissaida, p.trib_cofinssaida, p.trib_pisaliqsaida, p.trib_cofinsaliqsaida, p.trib_ipisaida, p.trib_ipialiqsaida, '', '', p.trib_icmsfcpaliq, IFNULL(p.trib_icmsobs,''),0, 'NAO', '', '', '', '', IFNULL(t.icms_codigo_beneficio_fiscal,''), 0, '', '', NOW(), '1' FROM produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id INNER JOIN empresa e ON e.id = p.id_empresa INNER JOIN estados est ON est.id = e.id_estados INNER JOIN ncm ncm ON ncm.id = p.id_ncm INNER JOIN cst cst ON cst.id = p.id_cst WHERE p.ativo = 1 GROUP BY est.id, est.uf, p.id_ncm, p.id_cest, p.id_cfop, p.id_cst, p.trib_icmsaliqsaida, p.trib_icmsaliqredbasecalcsaida, p.trib_icmsfcpaliq, p.trib_pissaida, p.trib_pisaliqsaida, p.trib_cofinssaida, p.trib_cofinsaliqsaida, p.trib_ipisaida, p.trib_ipialiqsaida, p.origem_produto, p.trib_genero, IFNULL(t.icms_codigo_beneficio_fiscal,'');";
+        try (PreparedStatement pstm = this.conn.prepareStatement(insert);){
+            int r = pstm.executeUpdate();
+            TelaInicial.getLog("Grupos recriados: " + r);
+        }
     }
 
+    private void updateProdutosIdGrupoTributacaoRobusto() throws SQLException {
+        TelaInicial.progressBarDescricao.setValue(88);
+        TelaInicial.progressBarDescricao.setString("Vinculando produtos ao novo grupo");
+        String sql = "UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id INNER JOIN empresa e ON e.id = p.id_empresa INNER JOIN estados est ON est.id = e.id_estados INNER JOIN grupotributacao g  ON g.id_estado = est.id AND g.id_ncm = p.id_ncm AND g.id_cest = p.id_cest AND g.id_cfop = p.id_cfop AND g.id_cst = p.id_cst AND g.origem = p.origem_produto AND g.genero = p.trib_genero AND g.icms_saida_aliquota = p.trib_icmsaliqsaida AND g.icms_saida_aliquota_red_base_calc = p.trib_icmsaliqredbasecalcsaida AND g.icms_fcp_aliquota = p.trib_icmsfcpaliq AND g.pis_saida = p.trib_pissaida AND g.pis_saida_aliquota = p.trib_pisaliqsaida AND g.cofins_saida = p.trib_cofinssaida AND g.cofins_saida_aliquota = p.trib_cofinsaliqsaida AND g.ipi_cst = p.trib_ipisaida AND g.ipi_aliquota = p.trib_ipialiqsaida AND IFNULL(g.icms_codigo_beneficio_fiscal,'') = IFNULL(t.icms_codigo_beneficio_fiscal,'') SET p.id_grupotributacao = g.id WHERE p.ativo = 1;";
+        try (PreparedStatement pstm = this.conn.prepareStatement(sql);){
+            TelaInicial.getLog("Produto -> grupo: " + pstm.executeUpdate());
+        }
+        try (PreparedStatement chk = this.conn.prepareStatement("SELECT COUNT(*) as sem_grupo FROM produto WHERE ativo=1 AND (id_grupotributacao IS NULL OR id_grupotributacao=0);")) {
+            ResultSet rs = chk.executeQuery();
+            if (rs.next()) {
+                TelaInicial.getLog("Produtos sem grupo: " + rs.getInt("sem_grupo"));
+            }
+            rs.close();
+        }
+    }
+
+    private void recriarIbsCbs() throws SQLException {
+        TelaInicial.progressBarDescricao.setValue(95);
+        TelaInicial.progressBarDescricao.setString("Recriando IBS/CBS");
+        try (PreparedStatement del = this.conn.prepareStatement("DELETE FROM grupotributacaocclasstrib;");){
+            del.executeUpdate();
+        }
+        var2_2 = null;
+        try (PreparedStatement ai = this.conn.prepareStatement("ALTER TABLE grupotributacaocclasstrib AUTO_INCREMENT = 1;");){
+            ai.executeUpdate();
+        }
+        catch (Throwable throwable) {
+            var2_2 = throwable;
+            throw throwable;
+        }
+        String sql = "INSERT INTO grupotributacaocclasstrib(id_grupotributacao, id_naturezaoperacao, id_ncm, id_cclasstrib, id_cclasstribcst, cclasstrib, cbs_aliquota, cbs_reducao_aliquota, cbs_reducao_bc, cbs_aliquotadiferimento, cbs_amparolegal, ibs_aliquotauf, ibs_aliquotamun, ibs_reducao_aliquota, ibs_aliquotadiferimento, ibs_amparolegal, cbs_aliquotaadremmono, ibs_aliquotaadremmono, cbs_aliquotaadremmonoret, ibs_aliquotaadremmonoret, id_cclasstribanexo, ativo) SELECT p.id_grupotributacao, 7, p.id_ncm, c.id as id_cclasstrib, ccst.id as id_cclasstribcst, t.cclasstrib, 0.9000, c.predcbs, 0.0000, 0.0000, c.cclasstrib_nome, 0.1000, 0.0000, c.predibs, 0.0000, c.cclasstrib_descricao, 0.0000,0.0000,0.0000,0.0000, ca.id as id_cclasstribanexo, 1 FROM produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id LEFT JOIN cclasstrib c ON t.cclasstrib = c.cclasstrib LEFT JOIN cclasstribanexo ca ON ca.id_cclasstrib = c.id AND ca.ncm = t.ncm LEFT JOIN cclasstribcst ccst ON ccst.cst = c.cst WHERE LENGTH(t.cclasstrib) > 1 GROUP BY t.cclasstrib, p.id_grupotributacao;";
+        try (PreparedStatement pstm = this.conn.prepareStatement(sql);){
+            TelaInicial.getLog("IBS/CBS inseridos: " + pstm.executeUpdate());
+        }
+    }
+
+    private void realizarBackupAntesDoProcesso() throws Exception {
+        File jarDir = new File(ProdutoDao.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParentFile();
+        String pasta = jarDir.getAbsolutePath() + File.separator;
+        String dataHora = DataHora.getDataHoraAtual().replace("/", "-").replace(":", "-").replace(" ", "_");
+        String arquivo = pasta + "BKP_antes_importacao_" + dataHora + ".sql";
+        String host = GenericMysqlDAO.ip;
+        String user = GenericMysqlDAO.usuario;
+        String pass = GenericMysqlDAO.senha;
+        String db = GenericMysqlDAO.dataBase;
+        String tabelas = " produto grupotributacao grupotributacaocclasstrib tributacaotemp ";
+        String comando = "mysqldump --host=\"" + host + "\" --user=\"" + user + "\" --password=\"" + pass + "\" --single-transaction --skip-lock-tables " + db + " " + tabelas + " > \"" + arquivo + "\"";
+        TelaInicial.progressBarDescricao.setString("Realizando backup...");
+        TelaInicial.progressBarDescricao.setValue(5);
+        TelaInicial.progressBarValor.setValue(5);
+        ProcessBuilder pb = new ProcessBuilder("cmd.exe", "/c", comando);
+        pb.redirectErrorStream(true);
+        Process p = pb.start();
+        BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()));
+        while (br.readLine() != null) {
+        }
+        int exit = p.waitFor();
+        if (exit != 0) {
+            throw new RuntimeException("Falha ao criar backup (mysqldump retornou " + exit + ")");
+        }
+        TelaInicial.getLog("\n**** BACKUP ****\nCaminho: " + arquivo + "\n");
+        TelaInicial.progressBarDescricao.setString("Backup conclu\u00eddo");
+        TelaInicial.progressBarDescricao.setValue(8);
+        TelaInicial.progressBarValor.setValue(8);
+    }
 }
+

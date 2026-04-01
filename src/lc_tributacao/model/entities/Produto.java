@@ -1,54 +1,31 @@
 package lc_tributacao.model.entities;
 
-/**
- *
- * @author Rafael Nunes
- */
 public class Produto {
-
     private Integer idProduto;
     private String barras;
     private String nome;
-    private String cst;
     private String cfop;
-    private String ncm;
-    private String cest;
-    private String pis;
-    private String cofins;
-    private String ipi;
-    private String origem;
-    private String genero;
-    private Double pisAliq;
-    private Double cofinsAliq;
-    private Double ipiAliq;
+    private String cst;
     private Double icmsAliq;
     private Double icmsAliqRedBc;
-
-    public Produto() {
-    }
-
-    public Produto(Integer idProduto, String barras, String nome, String cst, String cfop, String ncm, String cest, String pis, String cofins, String ipi, String origem, String genero, Double pisAliq, Double cofinsAliq, Double ipiAliq, Double icmsAliq, Double icmsAliqRedBc) {
-        this.idProduto = idProduto;
-        this.barras = barras;
-        this.nome = nome;
-        this.cst = cst;
-        this.cfop = cfop;
-        this.ncm = ncm;
-        this.cest = cest;
-        this.pis = pis;
-        this.cofins = cofins;
-        this.ipi = ipi;
-        this.origem = origem;
-        this.genero = genero;
-        this.pisAliq = pisAliq;
-        this.cofinsAliq = cofinsAliq;
-        this.ipiAliq = ipiAliq;
-        this.icmsAliq = icmsAliq;
-        this.icmsAliqRedBc = icmsAliqRedBc;
-    }
+    private Double icmsFcpAliq;
+    private Double icmsStAliq;
+    private String ncm;
+    private String cclasstrib;
+    private String cest;
+    private String pis;
+    private Double pisAliq;
+    private String cofins;
+    private Double cofinsAliq;
+    private String ipi;
+    private Double ipiAliq;
+    private String origem;
+    private String icmsObsFiscal;
+    private String genero;
+    private String icmsCodigoBeneficioFiscal;
 
     public Integer getIdProduto() {
-        return idProduto;
+        return this.idProduto;
     }
 
     public void setIdProduto(Integer idProduto) {
@@ -56,7 +33,7 @@ public class Produto {
     }
 
     public String getBarras() {
-        return barras;
+        return this.barras;
     }
 
     public void setBarras(String barras) {
@@ -64,111 +41,31 @@ public class Produto {
     }
 
     public String getNome() {
-        return nome;
+        return this.nome;
     }
 
     public void setNome(String nome) {
         this.nome = nome;
     }
 
-    public String getCst() {
-        return cst;
-    }
-
-    public void setCst(String cst) {
-        this.cst = cst;
-    }
-
     public String getCfop() {
-        return cfop;
+        return this.cfop;
     }
 
     public void setCfop(String cfop) {
         this.cfop = cfop;
     }
 
-    public String getNcm() {
-        return ncm;
+    public String getCst() {
+        return this.cst;
     }
 
-    public void setNcm(String ncm) {
-        this.ncm = ncm;
-    }
-
-    public String getCest() {
-        return cest;
-    }
-
-    public void setCest(String cest) {
-        this.cest = cest;
-    }
-
-    public String getPis() {
-        return pis;
-    }
-
-    public void setPis(String pis) {
-        this.pis = pis;
-    }
-
-    public String getCofins() {
-        return cofins;
-    }
-
-    public void setCofins(String cofins) {
-        this.cofins = cofins;
-    }
-
-    public String getIpi() {
-        return ipi;
-    }
-
-    public void setIpi(String ipi) {
-        this.ipi = ipi;
-    }
-
-    public String getOrigem() {
-        return origem;
-    }
-
-    public void setOrigem(String origem) {
-        this.origem = origem;
-    }
-
-    public String getGenero() {
-        return genero;
-    }
-
-    public void setGenero(String genero) {
-        this.genero = genero;
-    }
-
-    public Double getPisAliq() {
-        return pisAliq;
-    }
-
-    public void setPisAliq(Double pisAliq) {
-        this.pisAliq = pisAliq;
-    }
-
-    public Double getCofinsAliq() {
-        return cofinsAliq;
-    }
-
-    public void setCofinsAliq(Double cofinsAliq) {
-        this.cofinsAliq = cofinsAliq;
-    }
-
-    public Double getIpiAliq() {
-        return ipiAliq;
-    }
-
-    public void setIpiAliq(Double ipiAliq) {
-        this.ipiAliq = ipiAliq;
+    public void setCst(String cst) {
+        this.cst = cst;
     }
 
     public Double getIcmsAliq() {
-        return icmsAliq;
+        return this.icmsAliq;
     }
 
     public void setIcmsAliq(Double icmsAliq) {
@@ -176,15 +73,135 @@ public class Produto {
     }
 
     public Double getIcmsAliqRedBc() {
-        return icmsAliqRedBc;
+        return this.icmsAliqRedBc;
     }
 
     public void setIcmsAliqRedBc(Double icmsAliqRedBc) {
         this.icmsAliqRedBc = icmsAliqRedBc;
     }
 
-    @Override
+    public Double getIcmsFcpAliq() {
+        return this.icmsFcpAliq;
+    }
+
+    public void setIcmsFcpAliq(Double icmsFcpAliq) {
+        this.icmsFcpAliq = icmsFcpAliq;
+    }
+
+    public Double getIcmsStAliq() {
+        return this.icmsStAliq;
+    }
+
+    public void setIcmsStAliq(Double icmsStAliq) {
+        this.icmsStAliq = icmsStAliq;
+    }
+
+    public String getNcm() {
+        return this.ncm;
+    }
+
+    public void setNcm(String ncm) {
+        this.ncm = ncm;
+    }
+
+    public String getCclasstrib() {
+        return this.cclasstrib;
+    }
+
+    public void setCclasstrib(String cclasstrib) {
+        this.cclasstrib = cclasstrib;
+    }
+
+    public String getCest() {
+        return this.cest;
+    }
+
+    public void setCest(String cest) {
+        this.cest = cest;
+    }
+
+    public String getPis() {
+        return this.pis;
+    }
+
+    public void setPis(String pis) {
+        this.pis = pis;
+    }
+
+    public Double getPisAliq() {
+        return this.pisAliq;
+    }
+
+    public void setPisAliq(Double pisAliq) {
+        this.pisAliq = pisAliq;
+    }
+
+    public String getCofins() {
+        return this.cofins;
+    }
+
+    public void setCofins(String cofins) {
+        this.cofins = cofins;
+    }
+
+    public Double getCofinsAliq() {
+        return this.cofinsAliq;
+    }
+
+    public void setCofinsAliq(Double cofinsAliq) {
+        this.cofinsAliq = cofinsAliq;
+    }
+
+    public String getIpi() {
+        return this.ipi;
+    }
+
+    public void setIpi(String ipi) {
+        this.ipi = ipi;
+    }
+
+    public Double getIpiAliq() {
+        return this.ipiAliq;
+    }
+
+    public void setIpiAliq(Double ipiAliq) {
+        this.ipiAliq = ipiAliq;
+    }
+
+    public String getOrigem() {
+        return this.origem;
+    }
+
+    public void setOrigem(String origem) {
+        this.origem = origem;
+    }
+
+    public String getIcmsObsFiscal() {
+        return this.icmsObsFiscal;
+    }
+
+    public void setIcmsObsFiscal(String icmsObsFiscal) {
+        this.icmsObsFiscal = icmsObsFiscal;
+    }
+
+    public String getGenero() {
+        return this.genero;
+    }
+
+    public void setGenero(String genero) {
+        this.genero = genero;
+    }
+
+    public String getIcmsCodigoBeneficioFiscal() {
+        return this.icmsCodigoBeneficioFiscal;
+    }
+
+    public void setIcmsCodigoBeneficioFiscal(String icmsCodigoBeneficioFiscal) {
+        this.icmsCodigoBeneficioFiscal = icmsCodigoBeneficioFiscal;
+    }
+
     public String toString() {
-        return idProduto + " " + barras + " " + nome + " " + cst + " " + cfop + " " + ncm + " " + cest + " " + pis + " " + cofins + " " + origem + " " + genero;
+        return this.idProduto + " " + this.barras + " " + this.nome + " " + this.cfop + " " + this.cst + " " + this.ncm + " " + this.cest + " " + this.icmsCodigoBeneficioFiscal;
     }
 }
+
