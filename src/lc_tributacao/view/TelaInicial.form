@@ -175,7 +175,7 @@
           <Font name="Dialog" size="9" style="3"/>
         </Property>
         <Property name="horizontalAlignment" type="int" value="2"/>
-        <Property name="text" type="java.lang.String" value=" ID_PRODUTO / BARRAS / NOME / CST / CFOP / NCM / CEST / PIS / COFINS / IPI / ORIGEM / PIS_ALIQ / COFINS_ALIQ / IPI_ALIQ / ICMS_ALIQ / ICMS_ALIQ_RED_BC"/>
+        <Property name="text" type="java.lang.String" value="ID_PRODUTO / BARRAS / NOME / CFOP / CST / ICMS_ALIQ / ICMS_ALIQ_RED_BC / ICMS_FCP / ICMS_ST / NCM / CCLASTRIB / CEST / PIS / PIS_ALIQ / COFINS / COFINS_ALIQ / IPI / IPI_ALIQ / "/>
       </Properties>
     </Component>
     <Container class="javax.swing.JScrollPane" name="jScrollPane1">
@@ -189,6 +189,7 @@
           <Properties>
             <Property name="columns" type="int" value="20"/>
             <Property name="rows" type="int" value="5"/>
+            <Property name="enabled" type="boolean" value="false"/>
           </Properties>
           <AuxValues>
             <AuxValue name="JavaCodeGenerator_VariableModifier" type="java.lang.Integer" value="10"/>
@@ -237,7 +238,7 @@
           <Font name="Dialog" size="14" style="0"/>
         </Property>
         <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
-          <Image iconType="3" name="/lc_tributacao/imagem/export-excel.png"/>
+          <Image iconType="3" name="/lc_tributacao/imagem/exportar.png"/>
         </Property>
         <Property name="text" type="java.lang.String" value="Exportar"/>
       </Properties>
@@ -260,6 +261,15 @@
       <AuxValues>
         <AuxValue name="JavaCodeGenerator_VariableModifier" type="java.lang.Integer" value="9"/>
       </AuxValues>
+    </Component>
+    <Component class="javax.swing.JLabel" name="jLabel6">
+      <Properties>
+        <Property name="font" type="java.awt.Font" editor="org.netbeans.beaninfo.editors.FontEditor">
+          <Font name="Dialog" size="9" style="3"/>
+        </Property>
+        <Property name="horizontalAlignment" type="int" value="2"/>
+        <Property name="text" type="java.lang.String" value="ORIGEM / ICMS_OBS_FISCAL / GENERO "/>
+      </Properties>
     </Component>
   </SubComponents>
 </Form>

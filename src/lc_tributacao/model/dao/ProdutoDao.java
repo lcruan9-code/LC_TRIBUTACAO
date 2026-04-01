@@ -373,13 +373,8 @@ public class ProdutoDao {
         try (PreparedStatement del = this.conn.prepareStatement("DELETE FROM grupotributacaocclasstrib;");){
             del.executeUpdate();
         }
-        var2_2 = null;
-        try (PreparedStatement ai = this.conn.prepareStatement("ALTER TABLE grupotributacaocclasstrib AUTO_INCREMENT = 1;");){
+        try (PreparedStatement ai = this.conn.prepareStatement("ALTER TABLE grupotributacaocclasstrib AUTO_INCREMENT = 1;")) {
             ai.executeUpdate();
-        }
-        catch (Throwable throwable) {
-            var2_2 = throwable;
-            throw throwable;
         }
         String sql = "INSERT INTO grupotributacaocclasstrib(id_grupotributacao, id_naturezaoperacao, id_ncm, id_cclasstrib, id_cclasstribcst, cclasstrib, cbs_aliquota, cbs_reducao_aliquota, cbs_reducao_bc, cbs_aliquotadiferimento, cbs_amparolegal, ibs_aliquotauf, ibs_aliquotamun, ibs_reducao_aliquota, ibs_aliquotadiferimento, ibs_amparolegal, cbs_aliquotaadremmono, ibs_aliquotaadremmono, cbs_aliquotaadremmonoret, ibs_aliquotaadremmonoret, id_cclasstribanexo, ativo) SELECT p.id_grupotributacao, 7, p.id_ncm, c.id as id_cclasstrib, ccst.id as id_cclasstribcst, t.cclasstrib, 0.9000, c.predcbs, 0.0000, 0.0000, c.cclasstrib_nome, 0.1000, 0.0000, c.predibs, 0.0000, c.cclasstrib_descricao, 0.0000,0.0000,0.0000,0.0000, ca.id as id_cclasstribanexo, 1 FROM produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id LEFT JOIN cclasstrib c ON t.cclasstrib = c.cclasstrib LEFT JOIN cclasstribanexo ca ON ca.id_cclasstrib = c.id AND ca.ncm = t.ncm LEFT JOIN cclasstribcst ccst ON ccst.cst = c.cst WHERE LENGTH(t.cclasstrib) > 1 GROUP BY t.cclasstrib, p.id_grupotributacao;";
         try (PreparedStatement pstm = this.conn.prepareStatement(sql);){
