@@ -1,5 +1,7 @@
 package lc_tributacao.view;
 
+import com.formdev.flatlaf.FlatLightLaf;
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.io.File;
 import java.io.IOException;
@@ -9,7 +11,9 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.JFileChooser;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -28,7 +32,6 @@ import lc_tributacao.model.entities.GrupoTributacao;
 import lc_tributacao.model.entities.Ncm;
 import lc_tributacao.model.entities.Produto;
 import lc_tributacao.util.DataHora;
-import lc_tributacao.util.Versao;
 
 public class TelaInicial extends javax.swing.JFrame {
 
@@ -39,6 +42,22 @@ public class TelaInicial extends javax.swing.JFrame {
         initComponents();
         this.lblCaminhoArq.setText(" Ex: Documentos\\AJUSTE - TRIBUTARIO.xls");
         this.lblCaminhoArq.setForeground(Color.GRAY);
+        
+        
+        setTitle(lc_tributacao.util.Versao.getVersaoPrograma());
+        pack();
+        setLocationRelativeTo(null);
+       
+        
+        setFont(new java.awt.Font("Segoe UI", 0, 36)); // NOI18N
+        
+        btnImportar.setOpaque(true);
+        btnImportar.setBackground(new java.awt.Color(63, 42, 115));
+        btnImportar.setForeground(java.awt.Color.WHITE);
+        btnImportar.putClientProperty("JButton.buttonType", "borderless");
+
+        btnExportar.setForeground(new java.awt.Color(63, 42, 115));
+        btnExportar.putClientProperty("JButton.buttonType", "borderless");
     }
 
     @SuppressWarnings("unchecked")
@@ -60,13 +79,15 @@ public class TelaInicial extends javax.swing.JFrame {
         jLabel6 = new javax.swing.JLabel();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-        setTitle(lc_tributacao.util.Versao.getVersaoPrograma());
+        setCursor(new java.awt.Cursor(java.awt.Cursor.DEFAULT_CURSOR));
+        setFont(new java.awt.Font("Segoe UI", 0, 36)); // NOI18N
+        setMaximumSize(null);
         setResizable(false);
 
-        jPanel1.setBackground(new java.awt.Color(102, 102, 102));
+        jPanel1.setBackground(new java.awt.Color(63, 42, 115));
 
         lblImg.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
-        lblImg.setIcon(new javax.swing.ImageIcon(getClass().getResource("/lc_tributacao/imagem/novaLogoLC.png"))); // NOI18N
+        lblImg.setIcon(new javax.swing.ImageIcon(getClass().getResource("/lc_tributacao/imagem/lc_logoSofthouse_para_fundo_escuro2.png"))); // NOI18N
 
         javax.swing.GroupLayout jPanel1Layout = new javax.swing.GroupLayout(jPanel1);
         jPanel1.setLayout(jPanel1Layout);
@@ -85,7 +106,7 @@ public class TelaInicial extends javax.swing.JFrame {
         jLabel2.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         jLabel2.setText("Local do arquivo:");
 
-        jPanel2.setBackground(new java.awt.Color(255, 255, 0));
+        jPanel2.setBackground(new java.awt.Color(63, 42, 115));
 
         lblCaminhoArq.setFont(new java.awt.Font("Dialog", 1, 13)); // NOI18N
 
@@ -93,7 +114,9 @@ public class TelaInicial extends javax.swing.JFrame {
         jPanel2.setLayout(jPanel2Layout);
         jPanel2Layout.setHorizontalGroup(
             jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(lblCaminhoArq, javax.swing.GroupLayout.PREFERRED_SIZE, 922, javax.swing.GroupLayout.PREFERRED_SIZE)
+            .addGroup(jPanel2Layout.createSequentialGroup()
+                .addComponent(lblCaminhoArq, javax.swing.GroupLayout.PREFERRED_SIZE, 1082, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(0, 0, Short.MAX_VALUE))
         );
         jPanel2Layout.setVerticalGroup(
             jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -103,13 +126,15 @@ public class TelaInicial extends javax.swing.JFrame {
         txtLogError.setColumns(20);
         txtLogError.setRows(5);
         txtLogError.setEnabled(false);
+        txtLogError.setSelectedTextColor(new java.awt.Color(0, 0, 0));
         jScrollPane1.setViewportView(txtLogError);
 
         jLabel4.setFont(new java.awt.Font("Dialog", 0, 14)); // NOI18N
         jLabel4.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         jLabel4.setText("Log:");
 
-        btnImportar.setFont(new java.awt.Font("Dialog", 0, 14)); // NOI18N
+        btnImportar.setBackground(new java.awt.Color(63, 42, 115));
+        btnImportar.setForeground(new java.awt.Color(255, 255, 255));
         btnImportar.setText("Importar");
         btnImportar.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -117,7 +142,6 @@ public class TelaInicial extends javax.swing.JFrame {
             }
         });
 
-        btnExportar.setFont(new java.awt.Font("Dialog", 0, 14)); // NOI18N
         btnExportar.setText("Exportar");
         btnExportar.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -139,7 +163,7 @@ public class TelaInicial extends javax.swing.JFrame {
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
             .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
+                .addGap(12, 12, 12)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(jLabel4, javax.swing.GroupLayout.Alignment.TRAILING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jScrollPane1)
@@ -149,12 +173,12 @@ public class TelaInicial extends javax.swing.JFrame {
                         .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                             .addComponent(jPanel2, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                             .addComponent(jLabel2, javax.swing.GroupLayout.PREFERRED_SIZE, 922, javax.swing.GroupLayout.PREFERRED_SIZE))
-                        .addGap(0, 135, Short.MAX_VALUE))
+                        .addGap(0, 0, Short.MAX_VALUE))
                     .addGroup(layout.createSequentialGroup()
                         .addComponent(btnExportar, javax.swing.GroupLayout.PREFERRED_SIZE, 120, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addComponent(btnImportar, javax.swing.GroupLayout.PREFERRED_SIZE, 120, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addContainerGap())
+                .addGap(12, 12, 12))
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -167,38 +191,45 @@ public class TelaInicial extends javax.swing.JFrame {
                 .addGap(13, 13, 13)
                 .addComponent(jLabel4)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 323, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(20, 20, 20)
-                .addComponent(progressBarDescricao, javax.swing.GroupLayout.PREFERRED_SIZE, 25, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 232, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(18, 18, 18)
+                .addComponent(progressBarDescricao, javax.swing.GroupLayout.PREFERRED_SIZE, 25, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(progressBarValor, javax.swing.GroupLayout.PREFERRED_SIZE, 25, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(18, 18, 18)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(btnImportar, javax.swing.GroupLayout.PREFERRED_SIZE, 35, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnExportar, javax.swing.GroupLayout.PREFERRED_SIZE, 35, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                    .addComponent(btnExportar, javax.swing.GroupLayout.PREFERRED_SIZE, 35, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(btnImportar, javax.swing.GroupLayout.PREFERRED_SIZE, 35, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGap(12, 12, 12))
         );
 
-        setSize(new java.awt.Dimension(1085, 651));
+        setSize(new java.awt.Dimension(1122, 552));
         setLocationRelativeTo(null);
     }// </editor-fold>//GEN-END:initComponents
 
     private void btnImportarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnImportarActionPerformed
-        String dataHoraBKP = DataHora.getDataHoraAtualFormatoBackup();
-        if (this.chamarTelaImportar()) {
-            this.criarTabelaTemp(dataHoraBKP);
-            this.importarProdutosDoExcel();
-        }
+        botaoImportar();
     }//GEN-LAST:event_btnImportarActionPerformed
 
     private void btnExportarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnExportarActionPerformed
-        if (this.chamarTelaExportar()) {
+        botaoExportar();
+    }//GEN-LAST:event_btnExportarActionPerformed
+    
+    private void botaoExportar(){
+    if (this.chamarTelaExportar()) {
             this.exportarProdutosParaXls();
         } else {
             JOptionPane.showMessageDialog(null, "<html><b>Atenção</b>...<br>Selecione um caminho para Exportar!</html>", "Atenção", 2);
-        }
-    }//GEN-LAST:event_btnExportarActionPerformed
-
+        
+    }}
+    
+    private void botaoImportar() {
+    String dataHoraBKP = DataHora.getDataHoraAtualFormatoBackup();
+        if (this.chamarTelaImportar()) {
+            this.criarTabelaTemp(dataHoraBKP);
+            this.importarProdutosDoExcel();
+    }}
+    
     private boolean chamarTelaImportar() {
         JFileChooser fileChooser = new JFileChooser();
         fileChooser.setFileFilter(new FileNameExtensionFilter("Arquivos Excel", "xls"));
@@ -295,15 +326,20 @@ public class TelaInicial extends javax.swing.JFrame {
     }
 
     public static void main(String[] args) {
+        // Desativa o escalonamento automatico do Java para DPI do Windows
+        // Deixa o FlatLaf gerenciar o HiDPI corretamente
+        System.setProperty("sun.java2d.uiScale", "1");
         try {
-            for (UIManager.LookAndFeelInfo info : UIManager.getInstalledLookAndFeels()) {
-                if (!"Windows".equals(info.getName())) continue;
-                UIManager.setLookAndFeel(info.getClassName());
-                break;
-            }
-        } catch (ClassNotFoundException | IllegalAccessException | InstantiationException | UnsupportedLookAndFeelException ex) {
-            Logger.getLogger(TelaInicial.class.getName()).log(Level.SEVERE, null, ex);
+            UIManager.put("TitlePane.centerTitle",  true);
+            UIManager.put("TitlePane.font",       new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 18));
+            UIManager.put("TitlePane.foreground",  java.awt.Color.GRAY);
+            UIManager.setLookAndFeel( new FlatLightLaf() );
+        } catch( Exception ex ) {
+            System.err.println( "Failed to initialize LaF" );
         }
+        // Obrigatorio para o FlatLaf gerenciar a barra de titulo (TitlePane.*)
+        // Sem isso o Windows usa a barra nativa e ignora font/cor/centralizar
+        javax.swing.JFrame.setDefaultLookAndFeelDecorated(true);
         java.awt.EventQueue.invokeLater(() -> {
             try {
                 new TelaInicial().setVisible(true);
@@ -311,6 +347,8 @@ public class TelaInicial extends javax.swing.JFrame {
                 Logger.getLogger(TelaInicial.class.getName()).log(Level.SEVERE, null, ex);
             }
         });
+        
+        
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables

@@ -4,7 +4,9 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import lc_tributacao.model.entities.Produto;
 import lc_tributacao.view.TelaInicial;
 import org.apache.poi.hssf.usermodel.HSSFSheet;
@@ -15,6 +17,7 @@ import org.apache.poi.ss.usermodel.Row;
 
 public class ProdutoImportExcelService {
     private final String path;
+    private Map<String, Integer> colunas;
 
     public ProdutoImportExcelService(String path) throws IOException {
         this.path = path;
@@ -28,6 +31,11 @@ public class ProdutoImportExcelService {
         ArrayList<Produto> produtos = new ArrayList<Produto>();
         HSSFWorkbook workbook = this.lerArquivo(this.path);
         HSSFSheet sheet = workbook.getSheetAt(0);
+        Row header = sheet.getRow(0);
+        if (header == null) {
+            throw new IllegalStateException("Planilha sem cabeçalho na primeira linha.");
+        }
+        this.colunas = this.mapearColunas(header);
         for (Row row : sheet) {
             if (row.getRowNum() == 0) continue;
             Produto produto = this.parseLinha(row);
@@ -37,35 +45,66 @@ public class ProdutoImportExcelService {
         return produtos;
     }
 
+    private Map<String, Integer> mapearColunas(Row header) {
+        Map<String, Integer> map = new HashMap<String, Integer>();
+        for (Cell c : header) {
+            if (c == null) continue;
+            c.setCellType(CellType.STRING);
+            String nome = c.getStringCellValue() == null ? "" : c.getStringCellValue().trim().toUpperCase();
+            if (!nome.isEmpty()) {
+                map.put(nome, c.getColumnIndex());
+            }
+        }
+        return map;
+    }
+
+    private Cell getCell(Row row, String nomeColuna) {
+        Integer idx = this.colunas.get(nomeColuna.toUpperCase());
+        if (idx == null) return null;
+        return row.getCell(idx);
+    }
+
     private HSSFWorkbook lerArquivo(String filePath) throws IOException {
         FileInputStream inputStream = new FileInputStream(filePath);
         return new HSSFWorkbook(inputStream, true);
     }
 
+    // Colunas lidas pelo NOME do cabecalho (case-insensitive, com trim).
+    // Ordem da planilha não importa; basta o nome do cabeçalho bater.
+    // Coluna SANEADO é ignorada (apenas informativa).
     private Produto parseLinha(Row row) {
         Produto produto = new Produto();
-        Cell idProdutoCell = row.getCell(0);
-        Cell barrasCell = row.getCell(1);
-        Cell nomeCell = row.getCell(2);
-        Cell cfopCell = row.getCell(3);
-        Cell cstCell = row.getCell(4);
-        Cell icmsAliqCell = row.getCell(5);
-        Cell icmsAliqRedBcCell = row.getCell(6);
-        Cell icmsFcpCell = row.getCell(7);
-        Cell icmsStCell = row.getCell(8);
-        Cell ncmCell = row.getCell(9);
-        Cell cclasstribCell = row.getCell(10);
-        Cell cestCell = row.getCell(11);
-        Cell pisCell = row.getCell(12);
-        Cell pisAliqCell = row.getCell(13);
-        Cell cofinsCell = row.getCell(14);
-        Cell cofinsAliqCell = row.getCell(15);
-        Cell ipiCell = row.getCell(16);
-        Cell ipiAliqCell = row.getCell(17);
-        Cell origemCell = row.getCell(18);
-        Cell obsFiscalCell = row.getCell(19);
-        Cell generoCell = row.getCell(20);
-        Cell beneficioFiscalCell = row.getCell(21);
+
+        Cell idProdutoCell     = this.getCell(row, "ID_PRODUTO");
+        Cell barrasCell        = this.getCell(row, "BARRAS");
+        Cell nomeCell          = this.getCell(row, "NOME");
+        Cell cfopCell          = this.getCell(row, "CFOP");
+        Cell cstCell           = this.getCell(row, "CST");
+        Cell icmsAliqCell      = this.getCell(row, "ICMS_ALIQ");
+        Cell icmsAliqRedBcCell = this.getCell(row, "ICMS_RED_BC");
+        Cell icmsFcpCell       = this.getCell(row, "ICMS_FCP");
+        Cell icmsStCell        = this.getCell(row, "ICMS_ST");
+        Cell ncmCell           = this.getCell(row, "NCM");
+        Cell cclasstribCell    = this.getCell(row, "CCLASTRIB");
+        Cell cestCell          = this.getCell(row, "CEST");
+        Cell pisCell           = this.getCell(row, "PIS");
+        Cell pisAliqCell       = this.getCell(row, "ALIQ_PIS");
+        Cell cofinsCell        = this.getCell(row, "COFINS");
+        Cell cofinsAliqCell    = this.getCell(row, "ALIQ_COFINS");
+        Cell ipiCell           = this.getCell(row, "IPI");
+        Cell ipiAliqCell       = this.getCell(row, "ALIQ_IPI");
+        Cell origemCell        = this.getCell(row, "ORIGEM");
+        Cell obsFiscalCell     = this.getCell(row, "ICMS_OBS_FISCAL");
+        Cell generoCell              = this.getCell(row, "GENERO");
+        Cell icmsCodBenefCell        = this.getCell(row, "ICMS_CODIGO_BENEFICIO_FISCAL");
+        Cell cbsAliquotaCell         = this.getCell(row, "CBS_ALIQUOTA");
+        Cell cbsReducaoBcCell        = this.getCell(row, "CBS_REDUCAO_BC");
+        Cell ibsAliquotaufCell       = this.getCell(row, "IBS_ALIQUOTAUF");
+        Cell ibsAliquotamunCell      = this.getCell(row, "IBS_ALIQUOTAMUN");
+        Cell ibsReducaoAliquotaCell  = this.getCell(row, "IBS_REDUCAO_ALIQUOTA");
+        Cell ibsDiferimentoCell      = this.getCell(row, "IBS_ALIQUOTADIFERIMENTO");
+        // SANEADO ignorada — apenas informativa
+
         if (idProdutoCell != null) {
             idProdutoCell.setCellType(CellType.STRING);
             produto.setIdProduto(this.returnIntegerValue(idProdutoCell));
@@ -106,12 +145,10 @@ public class ProdutoImportExcelService {
         } else {
             produto.setNcm("");
         }
-        if (cclasstribCell != null) {
-            cclasstribCell.setCellType(CellType.STRING);
-            produto.setCclasstrib(cclasstribCell.getStringCellValue().trim());
-        } else {
-            produto.setCclasstrib("");
-        }
+
+        // CCLASTRIB: tratamento especial para preservar zeros a esquerda
+        produto.setCclasstrib(this.getCclasstribFormatado(cclasstribCell));
+
         if (cestCell != null) {
             cestCell.setCellType(CellType.STRING);
             produto.setCest(this.getCestFormatado(cestCell.getStringCellValue()));
@@ -160,12 +197,21 @@ public class ProdutoImportExcelService {
             genero = produto.getNcm().substring(0, 2);
         }
         produto.setGenero(genero);
-        String beneficioFiscal = "";
-        if (beneficioFiscalCell != null) {
-            beneficioFiscalCell.setCellType(CellType.STRING);
-            beneficioFiscal = beneficioFiscalCell.getStringCellValue().trim();
+
+        if (icmsCodBenefCell != null) {
+            icmsCodBenefCell.setCellType(CellType.STRING);
+            produto.setIcmsCodigoBeneficioFiscal(icmsCodBenefCell.getStringCellValue().trim());
+        } else {
+            produto.setIcmsCodigoBeneficioFiscal("");
         }
-        produto.setIcmsCodigoBeneficioFiscal(beneficioFiscal);
+
+        produto.setCbsAliquota(cbsAliquotaCell != null ? this.returnDoubleValue(cbsAliquotaCell) : 0.0);
+        produto.setCbsReducaoBc(cbsReducaoBcCell != null ? this.returnDoubleValue(cbsReducaoBcCell) : 0.0);
+        produto.setIbsAliquotauf(ibsAliquotaufCell != null ? this.returnDoubleValue(ibsAliquotaufCell) : 0.0);
+        produto.setIbsAliquotamun(ibsAliquotamunCell != null ? this.returnDoubleValue(ibsAliquotamunCell) : 0.0);
+        produto.setIbsReducaoAliquota(ibsReducaoAliquotaCell != null ? this.returnDoubleValue(ibsReducaoAliquotaCell) : 0.0);
+        produto.setIbsAliquotadiferimento(ibsDiferimentoCell != null ? this.returnDoubleValue(ibsDiferimentoCell) : 0.0);
+
         return produto;
     }
 
@@ -174,7 +220,7 @@ public class ProdutoImportExcelService {
         if (integerValueCell.getCellType() == CellType.STRING) {
             integerValue = Integer.parseInt(integerValueCell.getStringCellValue().trim());
         } else if (integerValueCell.getCellType() == CellType.NUMERIC) {
-            integerValue = (int)integerValueCell.getNumericCellValue();
+            integerValue = (int) integerValueCell.getNumericCellValue();
         }
         return integerValue;
     }
@@ -202,6 +248,26 @@ public class ProdutoImportExcelService {
         return 0.0;
     }
 
+    /**
+     * Le CCLASTRIB preservando zeros a esquerda.
+     * O Excel exportado usa formato TEXTO (@), mantendo "000001" como "000001".
+     * Caso a celula seja NUMERIC (Excel converteu o valor), reconstroi com padding de 6 digitos.
+     */
+    private String getCclasstribFormatado(Cell cell) {
+        if (cell == null) return "";
+        CellType originalType = cell.getCellType();
+        if (originalType == CellType.NUMERIC) {
+            long val = (long) cell.getNumericCellValue();
+            String numStr = String.valueOf(val);
+            while (numStr.length() < 6) {
+                numStr = "0" + numStr;
+            }
+            return numStr;
+        }
+        cell.setCellType(CellType.STRING);
+        return cell.getStringCellValue().trim();
+    }
+
     private String getCstFormatado(String cst) {
         if (cst == null) {
             return "";
@@ -219,7 +285,9 @@ public class ProdutoImportExcelService {
         if (ncm == null) {
             return "00000000";
         }
-        if ((ncm = ncm.trim().replace(".", "").replace(" ", "")).isEmpty() || ncm.equals("0") || ncm.equals("00") || ncm.equals("0000000") || ncm.equals("00000000") || ncm.equals("0.0")) {
+        if ((ncm = ncm.trim().replace(".", "").replace(" ", "")).isEmpty()
+                || ncm.equals("0") || ncm.equals("00") || ncm.equals("0000000")
+                || ncm.equals("00000000") || ncm.equals("0.0")) {
             return "00000000";
         }
         if (ncm.endsWith(".0")) {
@@ -238,7 +306,9 @@ public class ProdutoImportExcelService {
         if (cest == null) {
             return "0000000";
         }
-        if ((cest = cest.trim().replace(".", "").replace(" ", "")).isEmpty() || cest.equals("0") || cest.equals("00") || cest.equals("000000") || cest.equals("0000000") || cest.equals("0.0")) {
+        if ((cest = cest.trim().replace(".", "").replace(" ", "")).isEmpty()
+                || cest.equals("0") || cest.equals("00") || cest.equals("000000")
+                || cest.equals("0000000") || cest.equals("0.0")) {
             return "0000000";
         }
         if (cest.endsWith(".0")) {
@@ -263,4 +333,3 @@ public class ProdutoImportExcelService {
         return v;
     }
 }
-

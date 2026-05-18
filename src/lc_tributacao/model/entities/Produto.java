@@ -23,6 +23,13 @@ public class Produto {
     private String icmsObsFiscal;
     private String genero;
     private String icmsCodigoBeneficioFiscal;
+    private String saneado;
+    private Double cbsAliquota;
+    private Double cbsReducaoBc;
+    private Double ibsAliquotauf;
+    private Double ibsAliquotamun;
+    private Double ibsReducaoAliquota;
+    private Double ibsAliquotadiferimento;
 
     public Integer getIdProduto() {
         return this.idProduto;
@@ -199,6 +206,32 @@ public class Produto {
     public void setIcmsCodigoBeneficioFiscal(String icmsCodigoBeneficioFiscal) {
         this.icmsCodigoBeneficioFiscal = icmsCodigoBeneficioFiscal;
     }
+
+    public String getSaneado() {
+        return this.saneado;
+    }
+
+    public void setSaneado(String saneado) {
+        this.saneado = saneado;
+    }
+
+    public Double getCbsAliquota() { return this.cbsAliquota; }
+    public void setCbsAliquota(Double cbsAliquota) { this.cbsAliquota = cbsAliquota; }
+
+    public Double getCbsReducaoBc() { return this.cbsReducaoBc; }
+    public void setCbsReducaoBc(Double cbsReducaoBc) { this.cbsReducaoBc = cbsReducaoBc; }
+
+    public Double getIbsAliquotauf() { return this.ibsAliquotauf; }
+    public void setIbsAliquotauf(Double ibsAliquotauf) { this.ibsAliquotauf = ibsAliquotauf; }
+
+    public Double getIbsAliquotamun() { return this.ibsAliquotamun; }
+    public void setIbsAliquotamun(Double ibsAliquotamun) { this.ibsAliquotamun = ibsAliquotamun; }
+
+    public Double getIbsReducaoAliquota() { return this.ibsReducaoAliquota; }
+    public void setIbsReducaoAliquota(Double ibsReducaoAliquota) { this.ibsReducaoAliquota = ibsReducaoAliquota; }
+
+    public Double getIbsAliquotadiferimento() { return this.ibsAliquotadiferimento; }
+    public void setIbsAliquotadiferimento(Double ibsAliquotadiferimento) { this.ibsAliquotadiferimento = ibsAliquotadiferimento; }
 
     public String toString() {
         return this.idProduto + " " + this.barras + " " + this.nome + " " + this.cfop + " " + this.cst + " " + this.ncm + " " + this.cest + " " + this.icmsCodigoBeneficioFiscal;
