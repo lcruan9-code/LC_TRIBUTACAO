@@ -9,11 +9,12 @@ import java.util.List;
 import java.util.Map;
 import lc_tributacao.model.entities.Produto;
 import lc_tributacao.view.TelaInicial;
-import org.apache.poi.hssf.usermodel.HSSFSheet;
-import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 
 public class ProdutoImportExcelService {
     private final String path;
@@ -29,17 +30,41 @@ public class ProdutoImportExcelService {
 
     private List<Produto> listaProdutos() throws IOException, FileNotFoundException, NumberFormatException, IllegalStateException {
         ArrayList<Produto> produtos = new ArrayList<Produto>();
-        HSSFWorkbook workbook = this.lerArquivo(this.path);
-        HSSFSheet sheet = workbook.getSheetAt(0);
-        Row header = sheet.getRow(0);
-        if (header == null) {
-            throw new IllegalStateException("Planilha sem cabeçalho na primeira linha.");
-        }
-        this.colunas = this.mapearColunas(header);
-        for (Row row : sheet) {
-            if (row.getRowNum() == 0) continue;
-            Produto produto = this.parseLinha(row);
-            produtos.add(produto);
+        try (Workbook workbook = this.lerArquivo(this.path)) {
+            Sheet sheet = workbook.getSheetAt(0);
+            Row header = sheet.getRow(0);
+            if (header == null) {
+                throw new IllegalStateException("Planilha sem cabeçalho na primeira linha.");
+            }
+            this.colunas = this.mapearColunas(header);
+            int totalLinhas = sheet.getLastRowNum(); // ultimo indice de linha (~total de produtos)
+            TelaInicial.progressBarValor.setMaximum(100);
+            TelaInicial.progressBarValor.setValue(0);
+            TelaInicial.progressBarDescricao.setString("Lendo planilha...");
+            int ultimoPct = -1;
+            int ignoradas = 0;
+            for (Row row : sheet) {
+                if (row.getRowNum() == 0) continue;
+                Produto produto = this.parseLinha(row);
+                // Ignora linhas sem ID de produto valido (linhas em branco / rodape).
+                // Sem isso, varios id_produto=0 colidem na chave primaria da tributacaotemp.
+                if (produto.getIdProduto() == null || produto.getIdProduto() == 0) {
+                    ignoradas++;
+                    continue;
+                }
+                produtos.add(produto);
+                if (totalLinhas > 0) {
+                    int pct = (int) ((long) row.getRowNum() * 100L / totalLinhas);
+                    if (pct != ultimoPct) {
+                        ultimoPct = pct;
+                        TelaInicial.progressBarValor.setValue(pct);
+                        TelaInicial.progressBarDescricao.setString("Lendo planilha: " + pct + "%");
+                    }
+                }
+            }
+            if (ignoradas > 0) {
+                TelaInicial.getLog("Linhas ignoradas (sem ID de produto válido): " + ignoradas);
+            }
         }
         TelaInicial.getLog("\n**** LOG ****\nProdutos na planilha: " + produtos.size());
         return produtos;
@@ -64,9 +89,11 @@ public class ProdutoImportExcelService {
         return row.getCell(idx);
     }
 
-    private HSSFWorkbook lerArquivo(String filePath) throws IOException {
+    // WorkbookFactory detecta o formato automaticamente: le tanto .xls (HSSF)
+    // quanto .xlsx (XSSF), entao planilhas antigas continuam funcionando.
+    private Workbook lerArquivo(String filePath) throws IOException {
         FileInputStream inputStream = new FileInputStream(filePath);
-        return new HSSFWorkbook(inputStream, true);
+        return WorkbookFactory.create(inputStream);
     }
 
     // Colunas lidas pelo NOME do cabecalho (case-insensitive, com trim).
@@ -113,13 +140,13 @@ public class ProdutoImportExcelService {
         }
         if (barrasCell != null) {
             barrasCell.setCellType(CellType.STRING);
-            produto.setBarras(barrasCell.getStringCellValue());
+            produto.setBarras(this.sanitizarTexto(barrasCell.getStringCellValue()));
         } else {
             produto.setBarras("");
         }
         if (nomeCell != null) {
             nomeCell.setCellType(CellType.STRING);
-            produto.setNome(nomeCell.getStringCellValue());
+            produto.setNome(this.sanitizarTexto(nomeCell.getStringCellValue()));
         } else {
             produto.setNome("");
         }
@@ -184,7 +211,7 @@ public class ProdutoImportExcelService {
         }
         if (obsFiscalCell != null) {
             obsFiscalCell.setCellType(CellType.STRING);
-            produto.setIcmsObsFiscal(obsFiscalCell.getStringCellValue());
+            produto.setIcmsObsFiscal(this.sanitizarTexto(obsFiscalCell.getStringCellValue()));
         } else {
             produto.setIcmsObsFiscal("");
         }
@@ -215,14 +242,46 @@ public class ProdutoImportExcelService {
         return produto;
     }
 
-    private Integer returnIntegerValue(Cell integerValueCell) {
-        int integerValue = 0;
-        if (integerValueCell.getCellType() == CellType.STRING) {
-            integerValue = Integer.parseInt(integerValueCell.getStringCellValue().trim());
-        } else if (integerValueCell.getCellType() == CellType.NUMERIC) {
-            integerValue = (int) integerValueCell.getNumericCellValue();
+    /**
+     * Remove caracteres que quebram a insercao no MySQL independente do charset da coluna:
+     * o caractere de substituicao Unicode (U+FFFD), surrogates (emoji / 4 bytes) e caracteres
+     * de controle. Mantem ASCII e Latin-1 (acentos do portugues), garantindo que o texto seja
+     * sempre gravavel em latin1/utf8/utf8mb4. Campos de texto livre (nome, barras, obs fiscal)
+     * sao apenas informativos — a chave da tributacaotemp e o id_produto.
+     */
+    private String sanitizarTexto(String s) {
+        if (s == null) {
+            return "";
         }
-        return integerValue;
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\t') {
+                sb.append(' ');
+            } else if (c >= 0x20 && c <= 0xFF && c != 0x7F) {
+                sb.append(c);
+            }
+            // descarta: U+FFFD, surrogates, caracteres de controle e qualquer char > U+00FF
+        }
+        return sb.toString().trim();
+    }
+
+    private Integer returnIntegerValue(Cell integerValueCell) {
+        if (integerValueCell == null) {
+            return 0;
+        }
+        try {
+            if (integerValueCell.getCellType() == CellType.STRING) {
+                String s = integerValueCell.getStringCellValue().trim();
+                return s.isEmpty() ? 0 : Integer.parseInt(s);
+            }
+            if (integerValueCell.getCellType() == CellType.NUMERIC) {
+                return (int) integerValueCell.getNumericCellValue();
+            }
+        } catch (NumberFormatException e) {
+            return 0; // celula nao-numerica (ex: rodape) -> tratada como linha invalida
+        }
+        return 0;
     }
 
     private Double returnDoubleValue(Cell doubleValueCell) {

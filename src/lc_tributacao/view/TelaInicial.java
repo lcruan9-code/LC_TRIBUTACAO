@@ -207,13 +207,13 @@ public class TelaInicial extends javax.swing.JFrame {
         setLocationRelativeTo(null);
     }// </editor-fold>//GEN-END:initComponents
 
-    private void btnImportarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnImportarActionPerformed
-        botaoImportar();
-    }//GEN-LAST:event_btnImportarActionPerformed
-
     private void btnExportarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnExportarActionPerformed
         botaoExportar();
     }//GEN-LAST:event_btnExportarActionPerformed
+
+    private void btnImportarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnImportarActionPerformed
+        botaoImportar();
+    }//GEN-LAST:event_btnImportarActionPerformed
     
     private void botaoExportar(){
     if (this.chamarTelaExportar()) {
@@ -224,15 +224,33 @@ public class TelaInicial extends javax.swing.JFrame {
     }}
     
     private void botaoImportar() {
-    String dataHoraBKP = DataHora.getDataHoraAtualFormatoBackup();
+        final String dataHoraBKP = DataHora.getDataHoraAtualFormatoBackup();
         if (this.chamarTelaImportar()) {
-            this.criarTabelaTemp(dataHoraBKP);
-            this.importarProdutosDoExcel();
-    }}
+            final java.awt.Component frame = this;
+            // Cursor de espera (ampulheta) enquanto roda backup + leitura + processo
+            frame.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+            new Thread() {
+                @Override
+                public void run() {
+                    try {
+                        criarTabelaTemp(dataHoraBKP);
+                        importarProdutosDoExcel();
+                    } finally {
+                        javax.swing.SwingUtilities.invokeLater(new Runnable() {
+                            @Override
+                            public void run() {
+                                frame.setCursor(java.awt.Cursor.getDefaultCursor());
+                            }
+                        });
+                    }
+                }
+            }.start();
+        }
+    }
     
     private boolean chamarTelaImportar() {
         JFileChooser fileChooser = new JFileChooser();
-        fileChooser.setFileFilter(new FileNameExtensionFilter("Arquivos Excel", "xls"));
+        fileChooser.setFileFilter(new FileNameExtensionFilter("Arquivos Excel", "xls", "xlsx"));
         int returnValue = fileChooser.showOpenDialog(null);
         if (returnValue == 0) {
             File selectedFile = fileChooser.getSelectedFile();
@@ -251,7 +269,7 @@ public class TelaInicial extends javax.swing.JFrame {
         if (returnValue == 0) {
             File selectedFile = fileChooser.getSelectedFile();
             this.filePath = selectedFile.getAbsolutePath();
-            this.lblCaminhoArq.setText(" " + this.filePath + "\\CLASSIFICAO DE TRIBUTOS.xls");
+            this.lblCaminhoArq.setText(" " + this.filePath + "\\CLASSIFICAO DE TRIBUTOS.xlsx");
             this.lblCaminhoArq.setForeground(Color.GRAY);
             return true;
         }
@@ -304,6 +322,9 @@ public class TelaInicial extends javax.swing.JFrame {
 
     private void criarTabelaTemp(String dataHora) {
         boolean deletarTabelaTemp = true;
+        TelaInicial.progressBarDescricao.setString("Realizando backup de segurança (pode demorar em bases grandes)...");
+        TelaInicial.progressBarValor.setIndeterminate(true);
+        TelaInicial.progressBarDescricao.setIndeterminate(true);
         try {
             new BancoDadosService(this.conn, deletarTabelaTemp, dataHora);
         } catch (SQLException e) {
@@ -318,6 +339,9 @@ public class TelaInicial extends javax.swing.JFrame {
         } catch (Exception e) {
             TelaInicial.getLog("\n**** ATENÇÃO ****\nErro inesperado: " + e.getMessage());
             e.printStackTrace();
+        } finally {
+            TelaInicial.progressBarValor.setIndeterminate(false);
+            TelaInicial.progressBarDescricao.setIndeterminate(false);
         }
     }
 
@@ -326,6 +350,9 @@ public class TelaInicial extends javax.swing.JFrame {
     }
 
     public static void main(String[] args) {
+        // Planilhas .xlsx grandes (dezenas de milhares de linhas) excedem o limite
+        // de seguranca padrao do POI (100MB por record). Eleva o teto para 1GB.
+        org.apache.poi.util.IOUtils.setByteArrayMaxOverride(1000000000);
         // Desativa o escalonamento automatico do Java para DPI do Windows
         // Deixa o FlatLaf gerenciar o HiDPI corretamente
         System.setProperty("sun.java2d.uiScale", "1");

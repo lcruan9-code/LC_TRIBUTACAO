@@ -8,8 +8,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import javax.swing.JOptionPane;
 import lc_tributacao.controller.conexao.GenericMysqlDAO;
 import lc_tributacao.model.entities.Produto;
@@ -28,6 +26,7 @@ public class ProdutoDao {
     private boolean idxNcmCodigo = false;
     private boolean idxCstCodigo = false;
     private boolean idxCfopCodigo = false;
+    private boolean idxGtMatch = false;
 
     public ProdutoDao(Connection conn) throws SQLException {
         this.conn = conn;
@@ -39,12 +38,9 @@ public class ProdutoDao {
         TelaInicial.progressBarValor.setValue(0);
         TelaInicial.progressBarDescricao.setValue(0);
         TelaInicial.progressBarDescricao.setString("Iniciando processo...");
-        ExecutorService d = Executors.newFixedThreadPool(1);
-        d.execute(new Thread(){
-
-            @Override
-            public void run() {
-                try {
+        // Executado de forma sincrona; a thread e o cursor de espera sao
+        // controlados por quem chama (TelaInicial), cobrindo backup + leitura + processo.
+        try {
                     TelaInicial.progressBarDescricao.setString("Realizando backup...");
                     TelaInicial.progressBarDescricao.setValue(5);
                     TelaInicial.progressBarValor.setValue(5);
@@ -72,7 +68,9 @@ public class ProdutoDao {
                     ProdutoDao.this.updateProdutosAliquotaIcmsReducaoBaseCalculo();
                     ProdutoDao.this.updateProdutosAliquotaIcmsFcp();
                     ProdutoDao.this.updateProdutosObsFiscal();
+                    ProdutoDao.this.normalizarTributacaoNula();
                     ProdutoDao.this.recriarGruposTributacao();
+                    ProdutoDao.this.normalizarGrupoTributacaoNulo();
                     ProdutoDao.this.updateProdutosIdGrupoTributacaoRobusto();
                     ProdutoDao.this.recriarIbsCbs();
                     TelaInicial.progressBarValor.setValue(100);
@@ -94,9 +92,6 @@ public class ProdutoDao {
                         TelaInicial.getLog("Aviso: falha ao remover \u00edndices tempor\u00e1rios: " + ex.getMessage());
                     }
                 }
-            }
-        });
-        d.shutdown();
     }
 
     private void inserirProdutosNaTabelaTemp(List<Produto> listaProdutos) throws SQLException {
@@ -104,8 +99,11 @@ public class ProdutoDao {
         TelaInicial.progressBarDescricao.setString("Importando produtos do Excel");
         int total = listaProdutos.size();
         int progresso = 0;
+        final int TAM_LOTE = 1000;
+        boolean autoCommitAnterior = this.conn.getAutoCommit();
         String sql = "INSERT INTO tributacaotemp(id_produto, barras, nome, cfop, cst, icms_aliq, icms_aliq_red_bc, icms_fcp_aliq, icms_st_aliq, ncm, cclasstrib, cest, pis, pis_aliq, cofins, cofins_aliq, ipi, ipi_aliq, origem, icms_obs_fiscal, genero, icms_codigo_beneficio_fiscal, cbs_aliquota, cbs_reducao_bc, ibs_aliquotauf, ibs_aliquotamun, ibs_reducao_aliquota, ibs_aliquotadiferimento, data_hora) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
-        try (PreparedStatement pstm = this.conn.prepareStatement(sql);){
+        this.conn.setAutoCommit(false);
+        try (PreparedStatement pstm = this.conn.prepareStatement(sql)) {
             for (Produto p : listaProdutos) {
                 pstm.setInt(1, p.getIdProduto());
                 pstm.setString(2, p.getBarras());
@@ -136,9 +134,21 @@ public class ProdutoDao {
                 pstm.setDouble(27, p.getIbsReducaoAliquota() != null ? p.getIbsReducaoAliquota() : 0.0);
                 pstm.setDouble(28, p.getIbsAliquotadiferimento() != null ? p.getIbsAliquotadiferimento() : 0.0);
                 pstm.setString(29, DataHora.getDataHoraAtual());
-                pstm.executeUpdate();
-                TelaInicial.progressBarValor.setValue((int)Math.round((double)(++progresso) / (double)total * 100.0));
+                pstm.addBatch();
+                progresso++;
+                if (progresso % TAM_LOTE == 0) {
+                    pstm.executeBatch();
+                    TelaInicial.progressBarValor.setValue((int)Math.round((double)progresso / (double)total * 100.0));
+                }
             }
+            pstm.executeBatch(); // descarrega o ultimo lote (resto < TAM_LOTE)
+            this.conn.commit();
+            TelaInicial.progressBarValor.setValue(100);
+        } catch (SQLException e) {
+            this.conn.rollback();
+            throw e;
+        } finally {
+            this.conn.setAutoCommit(autoCommitAnterior);
         }
     }
 
@@ -218,6 +228,9 @@ public class ProdutoDao {
         if (this.idxCfopCodigo) {
             this.droparIndiceSeExistir("cfop", "idx_cfop_codigo");
         }
+        if (this.idxGtMatch) {
+            this.droparIndiceSeExistir("grupotributacao", "idx_gt_match");
+        }
     }
 
     private void inserirNcmsFaltantes() throws SQLException {
@@ -271,7 +284,7 @@ public class ProdutoDao {
     private void updateProdutosPisEAliquota() throws SQLException {
         TelaInicial.progressBarDescricao.setValue(62);
         // Ignora se PIS estiver branco ou '00' (nao alterado no Excel)
-        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_pissaida = t.pis, p.trib_pisaliqsaida = t.pis_aliq WHERE t.pis IS NOT NULL AND TRIM(t.pis) != '' AND TRIM(t.pis) != '00' AND (p.trib_pissaida != t.pis OR p.trib_pisaliqsaida != t.pis_aliq);");){
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_pissaida = t.pis, p.trib_pisaliqsaida = t.pis_aliq WHERE t.pis IS NOT NULL AND TRIM(t.pis) != '' AND TRIM(t.pis) != '00' AND (NOT (p.trib_pissaida <=> t.pis) OR NOT (p.trib_pisaliqsaida <=> t.pis_aliq));");){
             TelaInicial.getLog("PIS -> produto: " + pstm.executeUpdate());
         }
     }
@@ -279,7 +292,7 @@ public class ProdutoDao {
     private void updateProdutosCofinsEAliquota() throws SQLException {
         TelaInicial.progressBarDescricao.setValue(64);
         // Ignora se COFINS estiver branco ou '00' (nao alterado no Excel)
-        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_cofinssaida = t.cofins, p.trib_cofinsaliqsaida = t.cofins_aliq WHERE t.cofins IS NOT NULL AND TRIM(t.cofins) != '' AND TRIM(t.cofins) != '00' AND (p.trib_cofinssaida != t.cofins OR p.trib_cofinsaliqsaida != t.cofins_aliq);");){
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_cofinssaida = t.cofins, p.trib_cofinsaliqsaida = t.cofins_aliq WHERE t.cofins IS NOT NULL AND TRIM(t.cofins) != '' AND TRIM(t.cofins) != '00' AND (NOT (p.trib_cofinssaida <=> t.cofins) OR NOT (p.trib_cofinsaliqsaida <=> t.cofins_aliq));");){
             TelaInicial.getLog("COFINS -> produto: " + pstm.executeUpdate());
         }
     }
@@ -287,7 +300,7 @@ public class ProdutoDao {
     private void updateProdutosIpiEAliquota() throws SQLException {
         TelaInicial.progressBarDescricao.setValue(66);
         // Ignora se IPI estiver branco (nao alterado no Excel)
-        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_ipisaida = t.ipi, p.trib_ipialiqsaida = t.ipi_aliq WHERE t.ipi IS NOT NULL AND TRIM(t.ipi) != '' AND (p.trib_ipisaida != t.ipi OR p.trib_ipialiqsaida != t.ipi_aliq);");){
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_ipisaida = t.ipi, p.trib_ipialiqsaida = t.ipi_aliq WHERE t.ipi IS NOT NULL AND TRIM(t.ipi) != '' AND (NOT (p.trib_ipisaida <=> t.ipi) OR NOT (p.trib_ipialiqsaida <=> t.ipi_aliq));");){
             TelaInicial.getLog("IPI -> produto: " + pstm.executeUpdate());
         }
     }
@@ -295,7 +308,7 @@ public class ProdutoDao {
     private void updateProdutosOrigem() throws SQLException {
         TelaInicial.progressBarDescricao.setValue(68);
         // Ignora se ORIGEM estiver branca (nao alterada no Excel)
-        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.origem_produto = t.origem WHERE t.origem IS NOT NULL AND TRIM(t.origem) != '' AND p.origem_produto != t.origem;");){
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.origem_produto = t.origem WHERE t.origem IS NOT NULL AND TRIM(t.origem) != '' AND NOT (p.origem_produto <=> t.origem);");){
             TelaInicial.getLog("ORIGEM -> produto: " + pstm.executeUpdate());
         }
     }
@@ -303,7 +316,7 @@ public class ProdutoDao {
     private void updateProdutosGenero() throws SQLException {
         TelaInicial.progressBarDescricao.setValue(70);
         // Ignora se GENERO estiver branco (nao alterado no Excel)
-        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_genero = t.genero WHERE t.genero IS NOT NULL AND TRIM(t.genero) != '' AND p.trib_genero != t.genero;");){
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_genero = t.genero WHERE t.genero IS NOT NULL AND TRIM(t.genero) != '' AND NOT (p.trib_genero <=> t.genero);");){
             TelaInicial.getLog("GENERO -> produto: " + pstm.executeUpdate());
         }
     }
@@ -311,7 +324,7 @@ public class ProdutoDao {
     private void updateProdutosAliquotaIcms() throws SQLException {
         TelaInicial.progressBarDescricao.setValue(72);
         // Ignora se ICMS_ALIQ for 0 (nao alterado no Excel)
-        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_icmsaliqsaida = t.icms_aliq WHERE t.icms_aliq != 0 AND p.trib_icmsaliqsaida != t.icms_aliq;");){
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_icmsaliqsaida = t.icms_aliq WHERE t.icms_aliq != 0 AND NOT (p.trib_icmsaliqsaida <=> t.icms_aliq);");){
             TelaInicial.getLog("ICMS -> produto: " + pstm.executeUpdate());
         }
     }
@@ -319,7 +332,7 @@ public class ProdutoDao {
     private void updateProdutosAliquotaIcmsReducaoBaseCalculo() throws SQLException {
         TelaInicial.progressBarDescricao.setValue(74);
         // Ignora se ICMS_RED_BC for 0 (nao alterado no Excel)
-        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_icmsaliqredbasecalcsaida = t.icms_aliq_red_bc WHERE t.icms_aliq_red_bc != 0 AND p.trib_icmsaliqredbasecalcsaida != t.icms_aliq_red_bc;");){
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_icmsaliqredbasecalcsaida = t.icms_aliq_red_bc WHERE t.icms_aliq_red_bc != 0 AND NOT (p.trib_icmsaliqredbasecalcsaida <=> t.icms_aliq_red_bc);");){
             TelaInicial.getLog("ICMS RED BC -> produto: " + pstm.executeUpdate());
         }
     }
@@ -327,7 +340,7 @@ public class ProdutoDao {
     private void updateProdutosAliquotaIcmsFcp() throws SQLException {
         TelaInicial.progressBarDescricao.setValue(76);
         // Ignora se ICMS_FCP for 0 (nao alterado no Excel)
-        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_icmsfcpaliq = t.icms_fcp_aliq WHERE t.icms_fcp_aliq != 0 AND p.trib_icmsfcpaliq != t.icms_fcp_aliq;");){
+        try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_icmsfcpaliq = t.icms_fcp_aliq WHERE t.icms_fcp_aliq != 0 AND NOT (p.trib_icmsfcpaliq <=> t.icms_fcp_aliq);");){
             TelaInicial.getLog("ICMS FCP -> produto: " + pstm.executeUpdate());
         }
     }
@@ -337,6 +350,37 @@ public class ProdutoDao {
         // Ignora se OBS_FISCAL estiver branca (nao alterada no Excel)
         try (PreparedStatement pstm = this.conn.prepareStatement("UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET p.trib_icmsobs = t.icms_obs_fiscal WHERE t.icms_obs_fiscal IS NOT NULL AND TRIM(t.icms_obs_fiscal) != '' AND IFNULL(p.trib_icmsobs,'') != t.icms_obs_fiscal;");){
             TelaInicial.getLog("OBS FISCAL -> produto: " + pstm.executeUpdate());
+        }
+    }
+
+    /**
+     * Null safety: normaliza para 0/default os campos tributarios que ficaram NULL
+     * no produto, ANTES de recriar os grupos de tributacao (que usam produto.trib_* como fonte).
+     *
+     * Atua apenas nos produtos presentes na planilha importada (INNER JOIN tributacaotemp).
+     * Roda DEPOIS dos updates: os valores reais (!= 0) ja foram gravados; aqui so os
+     * campos que continuaram NULL recebem o default. Defaults seguem o que o export ja
+     * assume via IFNULL (pis/cofins '07', origem '0', demais 0/'').
+     */
+    private void normalizarTributacaoNula() throws SQLException {
+        TelaInicial.progressBarDescricao.setValue(80);
+        TelaInicial.progressBarDescricao.setString("Normalizando tributação nula");
+        String sql = "UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id SET "
+                + "p.trib_pissaida = IFNULL(p.trib_pissaida, '07'), "
+                + "p.trib_cofinssaida = IFNULL(p.trib_cofinssaida, '07'), "
+                + "p.trib_ipisaida = IFNULL(p.trib_ipisaida, ''), "
+                + "p.trib_genero = IFNULL(p.trib_genero, ''), "
+                + "p.origem_produto = IFNULL(p.origem_produto, '0'), "
+                + "p.trib_pisaliqsaida = IFNULL(p.trib_pisaliqsaida, 0), "
+                + "p.trib_cofinsaliqsaida = IFNULL(p.trib_cofinsaliqsaida, 0), "
+                + "p.trib_ipialiqsaida = IFNULL(p.trib_ipialiqsaida, 0), "
+                + "p.trib_icmsaliqsaida = IFNULL(p.trib_icmsaliqsaida, 0), "
+                + "p.trib_icmsaliqredbasecalcsaida = IFNULL(p.trib_icmsaliqredbasecalcsaida, 0), "
+                + "p.trib_icmsfcpaliq = IFNULL(p.trib_icmsfcpaliq, 0), "
+                + "p.trib_icmsobs = IFNULL(p.trib_icmsobs, '') "
+                + "WHERE p.ativo = 1;";
+        try (PreparedStatement pstm = this.conn.prepareStatement(sql);) {
+            TelaInicial.getLog("Tributação nula normalizada (produtos): " + pstm.executeUpdate());
         }
     }
 
@@ -356,9 +400,38 @@ public class ProdutoDao {
         }
     }
 
+    /**
+     * Null safety do grupo de tributacao: as colunas de aliquota abaixo NAO sao
+     * preenchidas pelo INSERT do recriarGruposTributacao (ficam com o DEFAULT NULL
+     * da tabela, pois no ERP quem aplica o padrao 0.0000 e uma procedure que o
+     * INSERT direto nao dispara). Este pos-INSERT replica esse padrao: troca NULL
+     * por 0.0000 nos grupos recriados (id > 1). IFNULL e idempotente — nao altera
+     * valores ja preenchidos.
+     */
+    private void normalizarGrupoTributacaoNulo() throws SQLException {
+        TelaInicial.progressBarDescricao.setValue(90);
+        TelaInicial.progressBarDescricao.setString("Normalizando grupos (nulos -> 0)");
+        String sql = "UPDATE grupotributacao SET "
+                + "icms_desonerado_aliquota = IFNULL(icms_desonerado_aliquota, 0), "
+                + "icms_efetivo_aliquota = IFNULL(icms_efetivo_aliquota, 0), "
+                + "icms_efetivo_aliquota_red_base_calc = IFNULL(icms_efetivo_aliquota_red_base_calc, 0), "
+                + "icms_st_aliquota = IFNULL(icms_st_aliquota, 0), "
+                + "icms_st_red_base_calc_aliquota = IFNULL(icms_st_red_base_calc_aliquota, 0), "
+                + "icms_isencao_aliquota = IFNULL(icms_isencao_aliquota, 0), "
+                + "icms_iva = IFNULL(icms_iva, 0) "
+                + "WHERE id > 1;";
+        try (PreparedStatement pstm = this.conn.prepareStatement(sql);) {
+            TelaInicial.getLog("Grupo tributação normalizado (nulos -> 0): " + pstm.executeUpdate());
+        }
+    }
+
     private void updateProdutosIdGrupoTributacaoRobusto() throws SQLException {
         TelaInicial.progressBarDescricao.setValue(88);
         TelaInicial.progressBarDescricao.setString("Vinculando produtos ao novo grupo");
+        // Indice temporario para acelerar o JOIN de vinculo produto -> grupo (16 colunas).
+        // Criado aqui porque o grupotributacao so foi populado em recriarGruposTributacao.
+        // Removido em removerIndicesTemporariosImportacao (finally) — sem residuo no banco.
+        this.idxGtMatch = this.criarIndiceSeNaoExistir("grupotributacao", "idx_gt_match", "id_estado, id_ncm, id_cst, id_cfop, id_cest");
         String sql = "UPDATE produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id INNER JOIN empresa e ON e.id = p.id_empresa INNER JOIN estados est ON est.id = e.id_estados INNER JOIN grupotributacao g  ON g.id_estado = est.id AND g.id_ncm = p.id_ncm AND g.id_cest = p.id_cest AND g.id_cfop = p.id_cfop AND g.id_cst = p.id_cst AND g.origem = p.origem_produto AND g.genero = p.trib_genero AND g.icms_saida_aliquota = p.trib_icmsaliqsaida AND g.icms_saida_aliquota_red_base_calc = p.trib_icmsaliqredbasecalcsaida AND g.icms_fcp_aliquota = p.trib_icmsfcpaliq AND g.pis_saida = p.trib_pissaida AND g.pis_saida_aliquota = p.trib_pisaliqsaida AND g.cofins_saida = p.trib_cofinssaida AND g.cofins_saida_aliquota = p.trib_cofinsaliqsaida AND g.ipi_cst = p.trib_ipisaida AND g.ipi_aliquota = p.trib_ipialiqsaida AND IFNULL(g.icms_codigo_beneficio_fiscal,'') = IFNULL(t.icms_codigo_beneficio_fiscal,'') SET p.id_grupotributacao = g.id WHERE p.ativo = 1;";
         try (PreparedStatement pstm = this.conn.prepareStatement(sql);){
             TelaInicial.getLog("Produto -> grupo: " + pstm.executeUpdate());

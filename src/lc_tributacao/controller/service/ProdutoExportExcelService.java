@@ -14,12 +14,12 @@ import javax.swing.JOptionPane;
 import lc_tributacao.model.entities.Produto;
 import lc_tributacao.util.Versao;
 import lc_tributacao.view.TelaInicial;
-import org.apache.poi.hssf.usermodel.HSSFCellStyle;
-import org.apache.poi.hssf.usermodel.HSSFDataFormat;
-import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.DataFormat;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 
 public class ProdutoExportExcelService {
     private Connection conn = null;
@@ -31,12 +31,15 @@ public class ProdutoExportExcelService {
     }
 
     public void gerarProdutosXls(String filePath) throws IOException, SQLException {
-        try (FileOutputStream fileOut = new FileOutputStream(filePath + "\\CLASSIFICAO DE TRIBUTOS.xls");) {
-            HSSFWorkbook workbook = new HSSFWorkbook();
+        try (FileOutputStream fileOut = new FileOutputStream(filePath + "\\CLASSIFICAO DE TRIBUTOS.xlsx");) {
+            // SXSSF: escrita em streaming (janela de 100 linhas em memoria).
+            // Formato .xlsx suporta ~1 milhao de linhas (o .xls antigo travava em 65.536).
+            SXSSFWorkbook workbook = new SXSSFWorkbook(100);
+            try {
 
             // Estilo TEXTO para preservar zeros a esquerda no CCLASTRIB (ex: "000001")
-            HSSFCellStyle textStyle = workbook.createCellStyle();
-            HSSFDataFormat dataFormat = workbook.createDataFormat();
+            CellStyle textStyle = workbook.createCellStyle();
+            DataFormat dataFormat = workbook.createDataFormat();
             textStyle.setDataFormat(dataFormat.getFormat("@"));
 
             Sheet sheet = workbook.createSheet("TRIBUTACAO");
@@ -149,9 +152,12 @@ public class ProdutoExportExcelService {
             }
             workbook.write(fileOut);
             JOptionPane.showMessageDialog(null,
-                "Tabela exportada com sucesso! \n\n<html><b>Caminho:</b> " + filePath + "\\CLASSIFICAO DE TRIBUTOS.xls</html>",
+                "Tabela exportada com sucesso! \n\n<html><b>Caminho:</b> " + filePath + "\\CLASSIFICAO DE TRIBUTOS.xlsx</html>",
                 Versao.getVersaoPrograma(), 1);
             TelaInicial.getLog("\n**** RESULTADO EXPORTA\u00c7\u00c3O ****\nQuantidade de produtos: " + this.listaProdutos.size());
+            } finally {
+                workbook.dispose(); // remove arquivos temporarios do SXSSF do disco
+            }
         }
     }
 

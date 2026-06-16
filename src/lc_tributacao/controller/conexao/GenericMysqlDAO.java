@@ -75,7 +75,7 @@ public class GenericMysqlDAO {
 
     private void abrirConexao() throws ClassNotFoundException, SQLException {
         try {
-            String url = "jdbc:mysql://" + ip + ":" + porta + "/" + dataBase + "?useUnicode=true&characterEncoding=UTF-8";
+            String url = "jdbc:mysql://" + ip + ":" + porta + "/" + dataBase + "?useUnicode=true&characterEncoding=UTF-8&rewriteBatchedStatements=true";
             Class.forName(driver);
             conn = DriverManager.getConnection(url, usuario, senha);
             System.out.println("Conexao Mysql efetuada com sucesso!");
