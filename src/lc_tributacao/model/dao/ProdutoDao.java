@@ -41,38 +41,62 @@ public class ProdutoDao {
         // Executado de forma sincrona; a thread e o cursor de espera sao
         // controlados por quem chama (TelaInicial), cobrindo backup + leitura + processo.
         try {
+                    TelaInicial.etapa(0);
                     TelaInicial.progressBarDescricao.setString("Realizando backup...");
                     TelaInicial.progressBarDescricao.setValue(5);
                     TelaInicial.progressBarValor.setValue(5);
                     ProdutoDao.this.realizarBackupAntesDoProcesso();
+                    TelaInicial.etapa(1);
                     TelaInicial.progressBarDescricao.setString("Importando planilha...");
                     TelaInicial.progressBarDescricao.setValue(10);
                     TelaInicial.progressBarValor.setValue(10);
                     ProdutoDao.this.inserirProdutosNaTabelaTemp(listaProdutos);
+                    TelaInicial.etapa(2);
                     TelaInicial.progressBarDescricao.setString("Otimizando (\u00edndices tempor\u00e1rios)...");
                     TelaInicial.progressBarDescricao.setValue(15);
                     TelaInicial.progressBarValor.setValue(15);
                     ProdutoDao.this.criarIndicesTemporariosImportacao();
+                    TelaInicial.etapa(3);
                     ProdutoDao.this.inserirNcmsFaltantes();
+                    TelaInicial.etapa(4);
                     ProdutoDao.this.inserirCestsFaltantes();
+                    TelaInicial.etapa(5);
                     ProdutoDao.this.updateProdutosIdNCM();
+                    TelaInicial.etapa(6);
                     ProdutoDao.this.updateProdutosIdCEST();
+                    TelaInicial.etapa(7);
                     ProdutoDao.this.updateProdutosIdCST_DIRETO();
+                    TelaInicial.etapa(8);
                     ProdutoDao.this.updateProdutosIdCFOP_DIRETO();
+                    TelaInicial.etapa(9);
                     ProdutoDao.this.updateProdutosOrigem();
+                    TelaInicial.etapa(10);
                     ProdutoDao.this.updateProdutosGenero();
+                    TelaInicial.etapa(11);
                     ProdutoDao.this.updateProdutosPisEAliquota();
+                    TelaInicial.etapa(12);
                     ProdutoDao.this.updateProdutosCofinsEAliquota();
+                    TelaInicial.etapa(13);
                     ProdutoDao.this.updateProdutosIpiEAliquota();
+                    TelaInicial.etapa(14);
                     ProdutoDao.this.updateProdutosAliquotaIcms();
+                    TelaInicial.etapa(15);
                     ProdutoDao.this.updateProdutosAliquotaIcmsReducaoBaseCalculo();
+                    TelaInicial.etapa(16);
                     ProdutoDao.this.updateProdutosAliquotaIcmsFcp();
+                    TelaInicial.etapa(17);
                     ProdutoDao.this.updateProdutosObsFiscal();
+                    TelaInicial.etapa(18);
                     ProdutoDao.this.normalizarTributacaoNula();
+                    TelaInicial.etapa(19);
                     ProdutoDao.this.recriarGruposTributacao();
+                    TelaInicial.etapa(20);
                     ProdutoDao.this.normalizarGrupoTributacaoNulo();
+                    TelaInicial.etapa(21);
                     ProdutoDao.this.updateProdutosIdGrupoTributacaoRobusto();
+                    TelaInicial.etapa(22);
                     ProdutoDao.this.recriarIbsCbs();
+                    TelaInicial.etapasConcluir();
                     TelaInicial.progressBarValor.setValue(100);
                     TelaInicial.progressBarDescricao.setValue(100);
                     TelaInicial.progressBarDescricao.setString("Conclu\u00eddo");
@@ -101,7 +125,7 @@ public class ProdutoDao {
         int progresso = 0;
         final int TAM_LOTE = 1000;
         boolean autoCommitAnterior = this.conn.getAutoCommit();
-        String sql = "INSERT INTO tributacaotemp(id_produto, barras, nome, cfop, cst, icms_aliq, icms_aliq_red_bc, icms_fcp_aliq, icms_st_aliq, ncm, cclasstrib, cest, pis, pis_aliq, cofins, cofins_aliq, ipi, ipi_aliq, origem, icms_obs_fiscal, genero, icms_codigo_beneficio_fiscal, cbs_aliquota, cbs_reducao_bc, ibs_aliquotauf, ibs_aliquotamun, ibs_reducao_aliquota, ibs_aliquotadiferimento, data_hora) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        String sql = "INSERT INTO tributacaotemp(id_produto, barras, nome, cfop, cst, icms_aliq, icms_aliq_red_bc, icms_fcp_aliq, icms_st_aliq, ncm, cclasstrib, cclasstrib_cst, cest, pis, pis_aliq, cofins, cofins_aliq, ipi, ipi_aliq, origem, icms_obs_fiscal, genero, icms_codigo_beneficio_fiscal, cbs_aliquota, cbs_reducao_bc, ibs_aliquotauf, ibs_aliquotamun, ibs_reducao_aliquota, ibs_aliquotadiferimento, data_hora) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
         this.conn.setAutoCommit(false);
         try (PreparedStatement pstm = this.conn.prepareStatement(sql)) {
             for (Produto p : listaProdutos) {
@@ -116,24 +140,25 @@ public class ProdutoDao {
                 pstm.setDouble(9, p.getIcmsStAliq() != null ? p.getIcmsStAliq() : 0.0);
                 pstm.setString(10, p.getNcm());
                 pstm.setString(11, p.getCclasstrib());
-                pstm.setString(12, p.getCest());
-                pstm.setString(13, p.getPis());
-                pstm.setDouble(14, p.getPisAliq() != null ? p.getPisAliq() : 0.0);
-                pstm.setString(15, p.getCofins());
-                pstm.setDouble(16, p.getCofinsAliq() != null ? p.getCofinsAliq() : 0.0);
-                pstm.setString(17, p.getIpi());
-                pstm.setDouble(18, p.getIpiAliq() != null ? p.getIpiAliq() : 0.0);
-                pstm.setString(19, p.getOrigem());
-                pstm.setString(20, p.getIcmsObsFiscal());
-                pstm.setString(21, p.getGenero());
-                pstm.setString(22, p.getIcmsCodigoBeneficioFiscal());
-                pstm.setDouble(23, p.getCbsAliquota() != null ? p.getCbsAliquota() : 0.0);
-                pstm.setDouble(24, p.getCbsReducaoBc() != null ? p.getCbsReducaoBc() : 0.0);
-                pstm.setDouble(25, p.getIbsAliquotauf() != null ? p.getIbsAliquotauf() : 0.0);
-                pstm.setDouble(26, p.getIbsAliquotamun() != null ? p.getIbsAliquotamun() : 0.0);
-                pstm.setDouble(27, p.getIbsReducaoAliquota() != null ? p.getIbsReducaoAliquota() : 0.0);
-                pstm.setDouble(28, p.getIbsAliquotadiferimento() != null ? p.getIbsAliquotadiferimento() : 0.0);
-                pstm.setString(29, DataHora.getDataHoraAtual());
+                pstm.setString(12, p.getCclasstribCst());
+                pstm.setString(13, p.getCest());
+                pstm.setString(14, p.getPis());
+                pstm.setDouble(15, p.getPisAliq() != null ? p.getPisAliq() : 0.0);
+                pstm.setString(16, p.getCofins());
+                pstm.setDouble(17, p.getCofinsAliq() != null ? p.getCofinsAliq() : 0.0);
+                pstm.setString(18, p.getIpi());
+                pstm.setDouble(19, p.getIpiAliq() != null ? p.getIpiAliq() : 0.0);
+                pstm.setString(20, p.getOrigem());
+                pstm.setString(21, p.getIcmsObsFiscal());
+                pstm.setString(22, p.getGenero());
+                pstm.setString(23, p.getIcmsCodigoBeneficioFiscal());
+                pstm.setDouble(24, p.getCbsAliquota() != null ? p.getCbsAliquota() : 0.0);
+                pstm.setDouble(25, p.getCbsReducaoBc() != null ? p.getCbsReducaoBc() : 0.0);
+                pstm.setDouble(26, p.getIbsAliquotauf() != null ? p.getIbsAliquotauf() : 0.0);
+                pstm.setDouble(27, p.getIbsAliquotamun() != null ? p.getIbsAliquotamun() : 0.0);
+                pstm.setDouble(28, p.getIbsReducaoAliquota() != null ? p.getIbsReducaoAliquota() : 0.0);
+                pstm.setDouble(29, p.getIbsAliquotadiferimento() != null ? p.getIbsAliquotadiferimento() : 0.0);
+                pstm.setString(30, DataHora.getDataHoraAtual());
                 pstm.addBatch();
                 progresso++;
                 if (progresso % TAM_LOTE == 0) {
@@ -454,7 +479,7 @@ public class ProdutoDao {
         try (PreparedStatement ai = this.conn.prepareStatement("ALTER TABLE grupotributacaocclasstrib AUTO_INCREMENT = 1;")) {
             ai.executeUpdate();
         }
-        String sql = "INSERT INTO grupotributacaocclasstrib(id_grupotributacao, id_naturezaoperacao, id_ncm, id_cclasstrib, id_cclasstribcst, cclasstrib, cbs_aliquota, cbs_reducao_aliquota, cbs_reducao_bc, cbs_aliquotadiferimento, cbs_amparolegal, ibs_aliquotauf, ibs_aliquotamun, ibs_reducao_aliquota, ibs_aliquotadiferimento, ibs_amparolegal, cbs_aliquotaadremmono, ibs_aliquotaadremmono, cbs_aliquotaadremmonoret, ibs_aliquotaadremmonoret, id_cclasstribanexo, ativo) SELECT p.id_grupotributacao, 7, p.id_ncm, c.id as id_cclasstrib, ccst.id as id_cclasstribcst, t.cclasstrib, MAX(t.cbs_aliquota), c.predcbs, MAX(t.cbs_reducao_bc), 0.0000, c.cclasstrib_nome, MAX(t.ibs_aliquotauf), MAX(t.ibs_aliquotamun), MAX(t.ibs_reducao_aliquota), MAX(t.ibs_aliquotadiferimento), c.cclasstrib_descricao, 0.0000,0.0000,0.0000,0.0000, ca.id as id_cclasstribanexo, 1 FROM produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id LEFT JOIN cclasstrib c ON t.cclasstrib = c.cclasstrib LEFT JOIN cclasstribanexo ca ON ca.id_cclasstrib = c.id AND ca.ncm = t.ncm LEFT JOIN cclasstribcst ccst ON ccst.cst = c.cst WHERE LENGTH(t.cclasstrib) > 1 AND c.id IS NOT NULL GROUP BY t.cclasstrib, p.id_grupotributacao;";
+        String sql = "INSERT INTO grupotributacaocclasstrib(id_grupotributacao, id_naturezaoperacao, id_ncm, id_cclasstrib, id_cclasstribcst, cclasstrib, cbs_aliquota, cbs_reducao_aliquota, cbs_reducao_bc, cbs_aliquotadiferimento, cbs_amparolegal, ibs_aliquotauf, ibs_aliquotamun, ibs_reducao_aliquota, ibs_aliquotadiferimento, ibs_amparolegal, cbs_aliquotaadremmono, ibs_aliquotaadremmono, cbs_aliquotaadremmonoret, ibs_aliquotaadremmonoret, id_cclasstribanexo, ativo) SELECT p.id_grupotributacao, 7, p.id_ncm, c.id as id_cclasstrib, ccst.id as id_cclasstribcst, t.cclasstrib, MAX(t.cbs_aliquota), c.predcbs, MAX(t.cbs_reducao_bc), 0.0000, c.cclasstrib_nome, MAX(t.ibs_aliquotauf), MAX(t.ibs_aliquotamun), MAX(t.ibs_reducao_aliquota), MAX(t.ibs_aliquotadiferimento), c.cclasstrib_descricao, 0.0000,0.0000,0.0000,0.0000, ca.id as id_cclasstribanexo, 1 FROM produto p INNER JOIN tributacaotemp t ON t.id_produto = p.id LEFT JOIN cclasstrib c ON t.cclasstrib = c.cclasstrib LEFT JOIN cclasstribanexo ca ON ca.id_cclasstrib = c.id AND ca.ncm = t.ncm LEFT JOIN cclasstribcst ccst ON ccst.cst = IFNULL(NULLIF(TRIM(t.cclasstrib_cst), ''), c.cst) WHERE LENGTH(t.cclasstrib) > 1 AND c.id IS NOT NULL GROUP BY t.cclasstrib, p.id_grupotributacao;";
         try (PreparedStatement pstm = this.conn.prepareStatement(sql);){
             TelaInicial.getLog("IBS/CBS inseridos: " + pstm.executeUpdate());
         }

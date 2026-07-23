@@ -12,6 +12,7 @@ public class Produto {
     private Double icmsStAliq;
     private String ncm;
     private String cclasstrib;
+    private String cclasstribCst;
     private String cest;
     private String pis;
     private Double pisAliq;
@@ -117,6 +118,14 @@ public class Produto {
 
     public void setCclasstrib(String cclasstrib) {
         this.cclasstrib = cclasstrib;
+    }
+
+    public String getCclasstribCst() {
+        return this.cclasstribCst;
+    }
+
+    public void setCclasstribCst(String cclasstribCst) {
+        this.cclasstribCst = cclasstribCst;
     }
 
     public String getCest() {

@@ -19,6 +19,8 @@ import org.apache.poi.ss.usermodel.WorkbookFactory;
 public class ProdutoImportExcelService {
     private final String path;
     private Map<String, Integer> colunas;
+    private final org.apache.poi.ss.usermodel.DataFormatter dataFormatter = new org.apache.poi.ss.usermodel.DataFormatter();
+    private boolean avisouAliquotaInvalida = false;
 
     public ProdutoImportExcelService(String path) throws IOException {
         this.path = path;
@@ -74,8 +76,7 @@ public class ProdutoImportExcelService {
         Map<String, Integer> map = new HashMap<String, Integer>();
         for (Cell c : header) {
             if (c == null) continue;
-            c.setCellType(CellType.STRING);
-            String nome = c.getStringCellValue() == null ? "" : c.getStringCellValue().trim().toUpperCase();
+            String nome = this.lerTexto(c).trim().toUpperCase();
             if (!nome.isEmpty()) {
                 map.put(nome, c.getColumnIndex());
             }
@@ -87,6 +88,18 @@ public class ProdutoImportExcelService {
         Integer idx = this.colunas.get(nomeColuna.toUpperCase());
         if (idx == null) return null;
         return row.getCell(idx);
+    }
+
+    /**
+     * Le qualquer celula como texto SEM alterar a celula.
+     * IMPORTANTE: em POI 5.2.5, cell.setCellType(CellType.STRING) numa celula que JA e
+     * STRING zera o valor. Por isso toda leitura de texto passa por aqui (DataFormatter).
+     */
+    private String lerTexto(Cell cell) {
+        if (cell == null) {
+            return "";
+        }
+        return this.dataFormatter.formatCellValue(cell);
     }
 
     // WorkbookFactory detecta o formato automaticamente: le tanto .xls (HSSF)
@@ -113,6 +126,7 @@ public class ProdutoImportExcelService {
         Cell icmsStCell        = this.getCell(row, "ICMS_ST");
         Cell ncmCell           = this.getCell(row, "NCM");
         Cell cclasstribCell    = this.getCell(row, "CCLASTRIB");
+        Cell cstCclasCell      = this.getCell(row, "CST_CCLASSTRIB");
         Cell cestCell          = this.getCell(row, "CEST");
         Cell pisCell           = this.getCell(row, "PIS");
         Cell pisAliqCell       = this.getCell(row, "ALIQ_PIS");
@@ -133,104 +147,53 @@ public class ProdutoImportExcelService {
         // SANEADO ignorada — apenas informativa
 
         if (idProdutoCell != null) {
-            idProdutoCell.setCellType(CellType.STRING);
             produto.setIdProduto(this.returnIntegerValue(idProdutoCell));
         } else {
             produto.setIdProduto(0);
         }
-        if (barrasCell != null) {
-            barrasCell.setCellType(CellType.STRING);
-            produto.setBarras(this.sanitizarTexto(barrasCell.getStringCellValue()));
-        } else {
-            produto.setBarras("");
-        }
-        if (nomeCell != null) {
-            nomeCell.setCellType(CellType.STRING);
-            produto.setNome(this.sanitizarTexto(nomeCell.getStringCellValue()));
-        } else {
-            produto.setNome("");
-        }
-        if (cfopCell != null) {
-            cfopCell.setCellType(CellType.STRING);
-            produto.setCfop(cfopCell.getStringCellValue());
-        } else {
-            produto.setCfop("");
-        }
-        if (cstCell != null) {
-            cstCell.setCellType(CellType.STRING);
-            produto.setCst(this.getCstFormatado(cstCell.getStringCellValue()));
-        } else {
-            produto.setCst("");
-        }
+        produto.setBarras(this.sanitizarTexto(this.lerTexto(barrasCell), 30));
+        produto.setNome(this.sanitizarTexto(this.lerTexto(nomeCell), 255));
+        produto.setCfop(this.lerTexto(cfopCell));
+        produto.setCst(this.getCstFormatado(this.lerTexto(cstCell)));
         produto.setIcmsAliq(icmsAliqCell != null ? this.returnDoubleValue(icmsAliqCell) : 0.0);
         produto.setIcmsAliqRedBc(icmsAliqRedBcCell != null ? this.returnDoubleValue(icmsAliqRedBcCell) : 0.0);
         produto.setIcmsFcpAliq(icmsFcpCell != null ? this.returnDoubleValue(icmsFcpCell) : 0.0);
         produto.setIcmsStAliq(icmsStCell != null ? this.returnDoubleValue(icmsStCell) : 0.0);
-        if (ncmCell != null) {
-            ncmCell.setCellType(CellType.STRING);
-            produto.setNcm(this.getNcmFormatado(ncmCell.getStringCellValue()));
-        } else {
-            produto.setNcm("");
-        }
+        produto.setNcm(this.getNcmFormatado(this.lerTexto(ncmCell)));
 
         // CCLASTRIB: tratamento especial para preservar zeros a esquerda
         produto.setCclasstrib(this.getCclasstribFormatado(cclasstribCell));
 
-        if (cestCell != null) {
-            cestCell.setCellType(CellType.STRING);
-            produto.setCest(this.getCestFormatado(cestCell.getStringCellValue()));
-        } else {
-            produto.setCest("");
-        }
-        if (pisCell != null) {
-            pisCell.setCellType(CellType.STRING);
-            produto.setPis(this.getPisCofinsIpiFormatado(pisCell.getStringCellValue()));
-        } else {
-            produto.setPis("07");
-        }
+        // CST_CCLASSTRIB: CST da classificacao tributaria (getCstFormatado garante 3 digitos)
+        String cstCclas = this.lerTexto(cstCclasCell).trim();
+        produto.setCclasstribCst(cstCclas.isEmpty() ? "" : this.getCstFormatado(cstCclas));
+
+        produto.setCest(this.getCestFormatado(this.lerTexto(cestCell)));
+
+        String pis = this.lerTexto(pisCell).trim();
+        produto.setPis(pis.isEmpty() ? "07" : this.getPisCofinsIpiFormatado(pis));
         produto.setPisAliq(pisAliqCell != null ? this.returnDoubleValue(pisAliqCell) : 0.0);
-        if (cofinsCell != null) {
-            cofinsCell.setCellType(CellType.STRING);
-            produto.setCofins(this.getPisCofinsIpiFormatado(cofinsCell.getStringCellValue()));
-        } else {
-            produto.setCofins("07");
-        }
+
+        String cofins = this.lerTexto(cofinsCell).trim();
+        produto.setCofins(cofins.isEmpty() ? "07" : this.getPisCofinsIpiFormatado(cofins));
         produto.setCofinsAliq(cofinsAliqCell != null ? this.returnDoubleValue(cofinsAliqCell) : 0.0);
-        if (ipiCell != null) {
-            ipiCell.setCellType(CellType.STRING);
-            produto.setIpi(this.getPisCofinsIpiFormatado(ipiCell.getStringCellValue()));
-        } else {
-            produto.setIpi("");
-        }
+
+        String ipi = this.lerTexto(ipiCell).trim();
+        produto.setIpi(ipi.isEmpty() ? "" : this.getPisCofinsIpiFormatado(ipi));
         produto.setIpiAliq(ipiAliqCell != null ? this.returnDoubleValue(ipiAliqCell) : 0.0);
-        if (origemCell != null) {
-            origemCell.setCellType(CellType.STRING);
-            produto.setOrigem(origemCell.getStringCellValue());
-        } else {
-            produto.setOrigem("0");
-        }
-        if (obsFiscalCell != null) {
-            obsFiscalCell.setCellType(CellType.STRING);
-            produto.setIcmsObsFiscal(this.sanitizarTexto(obsFiscalCell.getStringCellValue()));
-        } else {
-            produto.setIcmsObsFiscal("");
-        }
-        String genero = "";
-        if (generoCell != null) {
-            generoCell.setCellType(CellType.STRING);
-            genero = generoCell.getStringCellValue().trim();
-        }
+
+        String origem = this.lerTexto(origemCell).trim();
+        produto.setOrigem(origem.isEmpty() ? "0" : origem);
+
+        produto.setIcmsObsFiscal(this.sanitizarTexto(this.lerTexto(obsFiscalCell)));
+
+        String genero = this.lerTexto(generoCell).trim();
         if (genero.isEmpty() && produto.getNcm() != null && produto.getNcm().length() >= 2) {
             genero = produto.getNcm().substring(0, 2);
         }
         produto.setGenero(genero);
 
-        if (icmsCodBenefCell != null) {
-            icmsCodBenefCell.setCellType(CellType.STRING);
-            produto.setIcmsCodigoBeneficioFiscal(icmsCodBenefCell.getStringCellValue().trim());
-        } else {
-            produto.setIcmsCodigoBeneficioFiscal("");
-        }
+        produto.setIcmsCodigoBeneficioFiscal(this.lerTexto(icmsCodBenefCell).trim());
 
         produto.setCbsAliquota(cbsAliquotaCell != null ? this.returnDoubleValue(cbsAliquotaCell) : 0.0);
         produto.setCbsReducaoBc(cbsReducaoBcCell != null ? this.returnDoubleValue(cbsReducaoBcCell) : 0.0);
@@ -250,6 +213,10 @@ public class ProdutoImportExcelService {
      * sao apenas informativos — a chave da tributacaotemp e o id_produto.
      */
     private String sanitizarTexto(String s) {
+        return sanitizarTexto(s, Integer.MAX_VALUE);
+    }
+
+    private String sanitizarTexto(String s, int maxLen) {
         if (s == null) {
             return "";
         }
@@ -263,7 +230,11 @@ public class ProdutoImportExcelService {
             }
             // descarta: U+FFFD, surrogates, caracteres de controle e qualquer char > U+00FF
         }
-        return sb.toString().trim();
+        String r = sb.toString().trim();
+        if (r.length() > maxLen) {
+            r = r.substring(0, maxLen); // evita "Data too long" nas colunas VARCHAR da temp
+        }
+        return r;
     }
 
     private Integer returnIntegerValue(Cell integerValueCell) {
@@ -271,12 +242,17 @@ public class ProdutoImportExcelService {
             return 0;
         }
         try {
+            if (integerValueCell.getCellType() == CellType.NUMERIC) {
+                return (int) Math.round(integerValueCell.getNumericCellValue());
+            }
             if (integerValueCell.getCellType() == CellType.STRING) {
                 String s = integerValueCell.getStringCellValue().trim();
-                return s.isEmpty() ? 0 : Integer.parseInt(s);
-            }
-            if (integerValueCell.getCellType() == CellType.NUMERIC) {
-                return (int) integerValueCell.getNumericCellValue();
+                if (s.isEmpty()) {
+                    return 0;
+                }
+                // Double.parseDouble aceita "100000" e "100000.0" (o .xlsx as vezes
+                // devolve o ID com decimal); Integer.parseInt falharia em "100000.0".
+                return (int) Math.round(Double.parseDouble(s));
             }
         } catch (NumberFormatException e) {
             return 0; // celula nao-numerica (ex: rodape) -> tratada como linha invalida
@@ -299,7 +275,19 @@ public class ProdutoImportExcelService {
             if (cellValue.isEmpty()) {
                 return 0.0;
             }
-            return Double.parseDouble(cellValue);
+            try {
+                return Double.parseDouble(cellValue);
+            } catch (NumberFormatException e) {
+                // Coluna de aliquota com conteudo nao-numerico (ex.: observacao/base legal
+                // que caiu numa coluna numerica por desalinhamento da planilha). Assume 0.0
+                // para nao interromper a importacao inteira -- mesmo criterio do leitor de ID.
+                if (!this.avisouAliquotaInvalida) {
+                    this.avisouAliquotaInvalida = true;
+                    String amostra = cellValue.length() > 40 ? cellValue.substring(0, 40) + "..." : cellValue;
+                    TelaInicial.getLog("Atencao: valor nao-numerico em coluna de aliquota assumido como 0,000 (ex.: \"" + amostra + "\"). Confira o alinhamento das colunas da planilha.");
+                }
+                return 0.0;
+            }
         }
         if (doubleValueCell.getCellType() == CellType.NUMERIC) {
             return doubleValueCell.getNumericCellValue();
@@ -314,8 +302,7 @@ public class ProdutoImportExcelService {
      */
     private String getCclasstribFormatado(Cell cell) {
         if (cell == null) return "";
-        CellType originalType = cell.getCellType();
-        if (originalType == CellType.NUMERIC) {
+        if (cell.getCellType() == CellType.NUMERIC) {
             long val = (long) cell.getNumericCellValue();
             String numStr = String.valueOf(val);
             while (numStr.length() < 6) {
@@ -323,8 +310,7 @@ public class ProdutoImportExcelService {
             }
             return numStr;
         }
-        cell.setCellType(CellType.STRING);
-        return cell.getStringCellValue().trim();
+        return this.lerTexto(cell).trim();
     }
 
     private String getCstFormatado(String cst) {

@@ -58,24 +58,25 @@ public class ProdutoExportExcelService {
             cabecalho.createCell(8).setCellValue("ICMS_ST");
             cabecalho.createCell(9).setCellValue("NCM");
             cabecalho.createCell(10).setCellValue("CCLASTRIB");
-            cabecalho.createCell(11).setCellValue("CEST");
-            cabecalho.createCell(12).setCellValue("PIS");
-            cabecalho.createCell(13).setCellValue("ALIQ_PIS");
-            cabecalho.createCell(14).setCellValue("COFINS");
-            cabecalho.createCell(15).setCellValue("ALIQ_COFINS");
-            cabecalho.createCell(16).setCellValue("IPI");
-            cabecalho.createCell(17).setCellValue("ALIQ_IPI");
-            cabecalho.createCell(18).setCellValue("ORIGEM");
-            cabecalho.createCell(19).setCellValue("ICMS_OBS_FISCAL");
-            cabecalho.createCell(20).setCellValue("GENERO");
-            cabecalho.createCell(21).setCellValue("ICMS_CODIGO_BENEFICIO_FISCAL");
-            cabecalho.createCell(22).setCellValue("CBS_ALIQUOTA");
-            cabecalho.createCell(23).setCellValue("CBS_REDUCAO_BC");
-            cabecalho.createCell(24).setCellValue("IBS_ALIQUOTAUF");
-            cabecalho.createCell(25).setCellValue("IBS_ALIQUOTAMUN");
-            cabecalho.createCell(26).setCellValue("IBS_REDUCAO_ALIQUOTA");
-            cabecalho.createCell(27).setCellValue("IBS_ALIQUOTADIFERIMENTO");
-            cabecalho.createCell(28).setCellValue("SANEADO");
+            cabecalho.createCell(11).setCellValue("CST_CCLASSTRIB");
+            cabecalho.createCell(12).setCellValue("CEST");
+            cabecalho.createCell(13).setCellValue("PIS");
+            cabecalho.createCell(14).setCellValue("ALIQ_PIS");
+            cabecalho.createCell(15).setCellValue("COFINS");
+            cabecalho.createCell(16).setCellValue("ALIQ_COFINS");
+            cabecalho.createCell(17).setCellValue("IPI");
+            cabecalho.createCell(18).setCellValue("ALIQ_IPI");
+            cabecalho.createCell(19).setCellValue("ORIGEM");
+            cabecalho.createCell(20).setCellValue("ICMS_OBS_FISCAL");
+            cabecalho.createCell(21).setCellValue("GENERO");
+            cabecalho.createCell(22).setCellValue("ICMS_CODIGO_BENEFICIO_FISCAL");
+            cabecalho.createCell(23).setCellValue("CBS_ALIQUOTA");
+            cabecalho.createCell(24).setCellValue("CBS_REDUCAO_BC");
+            cabecalho.createCell(25).setCellValue("IBS_ALIQUOTAUF");
+            cabecalho.createCell(26).setCellValue("IBS_ALIQUOTAMUN");
+            cabecalho.createCell(27).setCellValue("IBS_REDUCAO_ALIQUOTA");
+            cabecalho.createCell(28).setCellValue("IBS_ALIQUOTADIFERIMENTO");
+            cabecalho.createCell(29).setCellValue("SANEADO");
 
             for (int i = 0; i < linhas; ++i) {
                 TelaInicial.progressBarValor.setValue(i + 1);
@@ -110,45 +111,50 @@ public class ProdutoExportExcelService {
                 cclasstribCell.setCellStyle(textStyle);
                 cclasstribCell.setCellValue(p.getCclasstrib() == null ? "" : p.getCclasstrib());
 
+                // CST_CCLASSTRIB: CST da classificacao tributaria (texto, preserva zeros)
+                Cell cstCclasCell = linha.createCell(11);
+                cstCclasCell.setCellStyle(textStyle);
+                cstCclasCell.setCellValue(p.getCclasstribCst() == null ? "" : p.getCclasstribCst());
+
                 // CEST: texto para preservar zeros a esquerda (ex: "0234567")
-                Cell cestCell = linha.createCell(11);
+                Cell cestCell = linha.createCell(12);
                 cestCell.setCellStyle(textStyle);
                 cestCell.setCellValue(p.getCest() == null ? "" : p.getCest());
 
                 // PIS, COFINS, IPI: texto para preservar zeros a esquerda (ex: "07", "01")
-                Cell pisCell = linha.createCell(12);
+                Cell pisCell = linha.createCell(13);
                 pisCell.setCellStyle(textStyle);
                 pisCell.setCellValue(p.getPis() == null ? "" : p.getPis());
 
-                linha.createCell(13).setCellValue(p.getPisAliq());
+                linha.createCell(14).setCellValue(p.getPisAliq());
 
-                Cell cofinsCell = linha.createCell(14);
+                Cell cofinsCell = linha.createCell(15);
                 cofinsCell.setCellStyle(textStyle);
                 cofinsCell.setCellValue(p.getCofins() == null ? "" : p.getCofins());
 
-                linha.createCell(15).setCellValue(p.getCofinsAliq());
+                linha.createCell(16).setCellValue(p.getCofinsAliq());
 
-                Cell ipiCell = linha.createCell(16);
+                Cell ipiCell = linha.createCell(17);
                 ipiCell.setCellStyle(textStyle);
                 ipiCell.setCellValue(p.getIpi() == null ? "" : p.getIpi());
 
-                linha.createCell(17).setCellValue(p.getIpiAliq());
-                linha.createCell(18).setCellValue(p.getOrigem() == null ? "" : p.getOrigem());
-                linha.createCell(19).setCellValue(p.getIcmsObsFiscal() == null ? "" : p.getIcmsObsFiscal());
-                linha.createCell(20).setCellValue(p.getGenero() == null ? "" : p.getGenero());
+                linha.createCell(18).setCellValue(p.getIpiAliq());
+                linha.createCell(19).setCellValue(p.getOrigem() == null ? "" : p.getOrigem());
+                linha.createCell(20).setCellValue(p.getIcmsObsFiscal() == null ? "" : p.getIcmsObsFiscal());
+                linha.createCell(21).setCellValue(p.getGenero() == null ? "" : p.getGenero());
 
                 // ICMS_CODIGO_BENEFICIO_FISCAL: texto para preservar zeros a esquerda
-                Cell icmsCodBenefCell = linha.createCell(21);
+                Cell icmsCodBenefCell = linha.createCell(22);
                 icmsCodBenefCell.setCellStyle(textStyle);
                 icmsCodBenefCell.setCellValue(p.getIcmsCodigoBeneficioFiscal() == null ? "" : p.getIcmsCodigoBeneficioFiscal());
 
-                linha.createCell(22).setCellValue(p.getCbsAliquota() != null ? p.getCbsAliquota() : 0.0);
-                linha.createCell(23).setCellValue(p.getCbsReducaoBc() != null ? p.getCbsReducaoBc() : 0.0);
-                linha.createCell(24).setCellValue(p.getIbsAliquotauf() != null ? p.getIbsAliquotauf() : 0.0);
-                linha.createCell(25).setCellValue(p.getIbsAliquotamun() != null ? p.getIbsAliquotamun() : 0.0);
-                linha.createCell(26).setCellValue(p.getIbsReducaoAliquota() != null ? p.getIbsReducaoAliquota() : 0.0);
-                linha.createCell(27).setCellValue(p.getIbsAliquotadiferimento() != null ? p.getIbsAliquotadiferimento() : 0.0);
-                linha.createCell(28).setCellValue(p.getSaneado() == null ? "Não" : p.getSaneado());
+                linha.createCell(23).setCellValue(p.getCbsAliquota() != null ? p.getCbsAliquota() : 0.0);
+                linha.createCell(24).setCellValue(p.getCbsReducaoBc() != null ? p.getCbsReducaoBc() : 0.0);
+                linha.createCell(25).setCellValue(p.getIbsAliquotauf() != null ? p.getIbsAliquotauf() : 0.0);
+                linha.createCell(26).setCellValue(p.getIbsAliquotamun() != null ? p.getIbsAliquotamun() : 0.0);
+                linha.createCell(27).setCellValue(p.getIbsReducaoAliquota() != null ? p.getIbsReducaoAliquota() : 0.0);
+                linha.createCell(28).setCellValue(p.getIbsAliquotadiferimento() != null ? p.getIbsAliquotadiferimento() : 0.0);
+                linha.createCell(29).setCellValue(p.getSaneado() == null ? "Não" : p.getSaneado());
             }
             workbook.write(fileOut);
             JOptionPane.showMessageDialog(null,
@@ -174,6 +180,7 @@ public class ProdutoExportExcelService {
                 + "IFNULL(g.icms_st_aliquota, 0.0000) AS ICMS_ST, "
                 + "IFNULL(n.codigo, '00000000') AS NCM, "
                 + "IF(clas.cclasstrib IS NULL,'',clas.cclasstrib) AS CCLASTRIB, "
+                + "IFNULL(ccst.cst, '') AS CST_CCLASSTRIB, "
                 + "IFNULL(ce.cest, '0000000') AS CEST, "
                 + "IFNULL(g.pis_saida, '07') AS PIS, "
                 + "IFNULL(g.pis_saida_aliquota, 0.0000) AS ALIQ_PIS, "
@@ -195,6 +202,7 @@ public class ProdutoExportExcelService {
                 + "FROM produto p "
                 + "LEFT JOIN grupotributacao g ON g.id = p.id_grupotributacao "
                 + "LEFT JOIN grupotributacaocclasstrib clas ON clas.id_grupotributacao = g.id AND clas.ativo = '1' "
+                + "LEFT JOIN cclasstribcst ccst ON ccst.id = clas.id_cclasstribcst "
                 + "LEFT JOIN cfop cf ON g.id_cfop = cf.id "
                 + "LEFT JOIN cst cs ON g.id_cst = cs.id "
                 + "LEFT JOIN ncm n ON g.id_ncm = n.id "
@@ -218,6 +226,7 @@ public class ProdutoExportExcelService {
             prod.setIcmsStAliq(rs.getDouble("ICMS_ST"));
             prod.setNcm(rs.getString("NCM"));
             prod.setCclasstrib(rs.getString("CCLASTRIB"));
+            prod.setCclasstribCst(rs.getString("CST_CCLASSTRIB"));
             prod.setCest(rs.getString("CEST"));
             prod.setPis(rs.getString("PIS"));
             prod.setPisAliq(rs.getDouble("ALIQ_PIS"));
