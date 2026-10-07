@@ -31,6 +31,7 @@ public class Produto {
     private Double ibsAliquotamun;
     private Double ibsReducaoAliquota;
     private Double ibsAliquotadiferimento;
+    private Integer ativo;
 
     public Integer getIdProduto() {
         return this.idProduto;
@@ -241,6 +242,9 @@ public class Produto {
 
     public Double getIbsAliquotadiferimento() { return this.ibsAliquotadiferimento; }
     public void setIbsAliquotadiferimento(Double ibsAliquotadiferimento) { this.ibsAliquotadiferimento = ibsAliquotadiferimento; }
+
+    public Integer getAtivo() { return this.ativo; }
+    public void setAtivo(Integer ativo) { this.ativo = ativo; }
 
     public String toString() {
         return this.idProduto + " " + this.barras + " " + this.nome + " " + this.cfop + " " + this.cst + " " + this.ncm + " " + this.cest + " " + this.icmsCodigoBeneficioFiscal;

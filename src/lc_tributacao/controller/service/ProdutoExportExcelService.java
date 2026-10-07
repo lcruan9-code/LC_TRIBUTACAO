@@ -77,6 +77,7 @@ public class ProdutoExportExcelService {
             cabecalho.createCell(27).setCellValue("IBS_REDUCAO_ALIQUOTA");
             cabecalho.createCell(28).setCellValue("IBS_ALIQUOTADIFERIMENTO");
             cabecalho.createCell(29).setCellValue("SANEADO");
+            cabecalho.createCell(30).setCellValue("ATIVO");
 
             for (int i = 0; i < linhas; ++i) {
                 TelaInicial.progressBarValor.setValue(i + 1);
@@ -155,6 +156,9 @@ public class ProdutoExportExcelService {
                 linha.createCell(27).setCellValue(p.getIbsReducaoAliquota() != null ? p.getIbsReducaoAliquota() : 0.0);
                 linha.createCell(28).setCellValue(p.getIbsAliquotadiferimento() != null ? p.getIbsAliquotadiferimento() : 0.0);
                 linha.createCell(29).setCellValue(p.getSaneado() == null ? "Não" : p.getSaneado());
+
+                // ATIVO: informativo, vem de produto.ativo (1 = Sim, 0 = Nao)
+                linha.createCell(30).setCellValue((p.getAtivo() == null || p.getAtivo() == 1) ? "Sim" : "Não");
             }
             workbook.write(fileOut);
             JOptionPane.showMessageDialog(null,
@@ -188,7 +192,7 @@ public class ProdutoExportExcelService {
                 + "IFNULL(g.cofins_saida_aliquota, 0.0000) AS ALIQ_COFINS, "
                 + "IFNULL(g.ipi_cst, '') AS IPI, "
                 + "IFNULL(g.ipi_aliquota, 0.0000) AS ALIQ_IPI, "
-                + "IFNULL(g.origem, IFNULL(p.origem_produto,'0')) AS ORIGEM, "
+                + "IFNULL(p.origem_produto, '0') AS ORIGEM, "
                 + "IFNULL(g.icms_observacao_fiscal, IFNULL(p.trib_icmsobs,'')) AS ICMS_OBS, "
                 + "IFNULL(g.genero, IFNULL(p.trib_genero,'')) AS GENERO, "
                 + "IFNULL(g.icms_codigo_beneficio_fiscal, '') AS ICMS_CODIGO_BENEFICIO_FISCAL, "
@@ -198,15 +202,16 @@ public class ProdutoExportExcelService {
                 + "IFNULL(clas.ibs_aliquotauf, 0.0000) AS IBS_ALIQUOTAUF, "
                 + "IFNULL(clas.ibs_aliquotamun, 0.0000) AS IBS_ALIQUOTAMUN, "
                 + "IFNULL(clas.ibs_reducao_aliquota, 0.0000) AS IBS_REDUCAO_ALIQUOTA, "
-                + "IFNULL(clas.ibs_aliquotadiferimento, 0.0000) AS IBS_ALIQUOTADIFERIMENTO "
+                + "IFNULL(clas.ibs_aliquotadiferimento, 0.0000) AS IBS_ALIQUOTADIFERIMENTO, "
+                + "IFNULL(p.ativo, 1) AS ATIVO "
                 + "FROM produto p "
                 + "LEFT JOIN grupotributacao g ON g.id = p.id_grupotributacao "
                 + "LEFT JOIN grupotributacaocclasstrib clas ON clas.id_grupotributacao = g.id AND clas.ativo = '1' "
                 + "LEFT JOIN cclasstribcst ccst ON ccst.id = clas.id_cclasstribcst "
                 + "LEFT JOIN cfop cf ON g.id_cfop = cf.id "
                 + "LEFT JOIN cst cs ON g.id_cst = cs.id "
-                + "LEFT JOIN ncm n ON g.id_ncm = n.id "
-                + "LEFT JOIN cest ce ON g.id_cest = ce.id "
+                + "LEFT JOIN ncm n ON p.id_ncm = n.id "
+                + "LEFT JOIN cest ce ON p.id_cest = ce.id "
                 + "LEFT JOIN imendespendentes imp ON imp.id_produto = p.id "
                 + "GROUP BY p.id "
                 + "ORDER BY p.id";
@@ -245,6 +250,7 @@ public class ProdutoExportExcelService {
             prod.setIbsAliquotamun(rs.getDouble("IBS_ALIQUOTAMUN"));
             prod.setIbsReducaoAliquota(rs.getDouble("IBS_REDUCAO_ALIQUOTA"));
             prod.setIbsAliquotadiferimento(rs.getDouble("IBS_ALIQUOTADIFERIMENTO"));
+            prod.setAtivo(rs.getInt("ATIVO"));
             this.listaProdutos.add(prod);
         }
         return this.listaProdutos;

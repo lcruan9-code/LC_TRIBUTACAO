@@ -46,6 +46,14 @@ public class TelaInicial extends javax.swing.JFrame {
         
         
         setTitle(lc_tributacao.util.Versao.getVersaoPrograma());
+        // Icone da janela / barra de tarefas
+        try {
+            java.net.URL urlIcone = getClass().getResource("/lc_tributacao/imagem/icone.png");
+            if (urlIcone != null) {
+                setIconImage(new javax.swing.ImageIcon(urlIcone).getImage());
+            }
+        } catch (Exception ignoradoIcone) {
+        }
         pack();
         setLocationRelativeTo(null);
        
@@ -433,6 +441,7 @@ public class TelaInicial extends javax.swing.JFrame {
             UIManager.put("TitlePane.centerTitle",  true);
             UIManager.put("TitlePane.font",       new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 18));
             UIManager.put("TitlePane.foreground",  java.awt.Color.GRAY);
+            UIManager.put("TitlePane.showIcon", false); // esconde o icone na barra de titulo (mantem na barra de tarefas / .exe)
             UIManager.setLookAndFeel( new FlatLightLaf() );
         } catch( Exception ex ) {
             System.err.println( "Failed to initialize LaF" );
