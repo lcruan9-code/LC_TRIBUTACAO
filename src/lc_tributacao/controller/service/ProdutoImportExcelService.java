@@ -33,7 +33,7 @@ public class ProdutoImportExcelService {
     private List<Produto> listaProdutos() throws IOException, FileNotFoundException, NumberFormatException, IllegalStateException {
         ArrayList<Produto> produtos = new ArrayList<Produto>();
         try (Workbook workbook = this.lerArquivo(this.path)) {
-            Sheet sheet = workbook.getSheetAt(0);
+            Sheet sheet = this.selecionarAbaTributacao(workbook);
             Row header = sheet.getRow(0);
             if (header == null) {
                 throw new IllegalStateException("Planilha sem cabeçalho na primeira linha.");
@@ -69,7 +69,35 @@ public class ProdutoImportExcelService {
             }
         }
         TelaInicial.getLog("\n**** LOG ****\nProdutos na planilha: " + produtos.size());
+        if (produtos.isEmpty()) {
+            throw new IllegalStateException("Nenhum produto valido encontrado na planilha (aba 'TRIBUTACAO' com a coluna ID_PRODUTO). Confira se e o arquivo certo -- importacao cancelada para nao apagar os grupos existentes.");
+        }
         return produtos;
+    }
+
+    /**
+     * Escolhe a aba com os dados dos produtos. O arquivo de "revisao de tributacao"
+     * pode trazer uma aba de RESUMO antes da aba de dados, entao nao basta pegar a
+     * primeira (getSheetAt(0)): procura a aba "TRIBUTACAO" (nome gerado na exportacao);
+     * se nao houver, usa a primeira aba cujo cabecalho tenha a coluna ID_PRODUTO;
+     * por ultimo, cai na primeira aba.
+     */
+    private Sheet selecionarAbaTributacao(Workbook workbook) {
+        Sheet porNome = workbook.getSheet("TRIBUTACAO");
+        if (porNome != null) {
+            return porNome;
+        }
+        for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
+            Sheet cand = workbook.getSheetAt(i);
+            Row h = cand.getRow(0);
+            if (h == null) continue;
+            for (Cell c : h) {
+                if ("ID_PRODUTO".equals(this.lerTexto(c).trim().toUpperCase())) {
+                    return cand;
+                }
+            }
+        }
+        return workbook.getSheetAt(0);
     }
 
     private Map<String, Integer> mapearColunas(Row header) {
