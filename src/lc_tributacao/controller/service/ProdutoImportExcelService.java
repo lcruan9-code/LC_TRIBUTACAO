@@ -22,6 +22,65 @@ public class ProdutoImportExcelService {
     private final org.apache.poi.ss.usermodel.DataFormatter dataFormatter = new org.apache.poi.ss.usermodel.DataFormatter();
     private boolean avisouAliquotaInvalida = false;
 
+    /**
+     * Colunas da planilha: {nome tecnico (canonico), nome amigavel da contabilidade}.
+     * A ORDEM define o layout (posicao 0..30) usado como fallback quando o cabecalho vem
+     * fora do padrao. O import casa por NOME (qualquer um dos dois, ignorando acento/caixa/
+     * pontuacao) e, se nao achar, por POSICAO -- assim nunca descarta um campo em silencio.
+     * Os nomes amigaveis aqui DEVEM ser iguais aos gravados em ProdutoExportExcelService.
+     */
+    private static final String[][] COLUNAS = {
+        {"ID_PRODUTO", "Cód. Produto"},
+        {"BARRAS", "Cód. Barras"},
+        {"NOME", "Descrição"},
+        {"CFOP", "CFOP"},
+        {"CST", "CST/CSOSN ICMS"},
+        {"ICMS_ALIQ", "ICMS Alíq.(%)"},
+        {"ICMS_RED_BC", "ICMS Red.BC(%)"},
+        {"ICMS_FCP", "FCP(%)"},
+        {"ICMS_ST", "ICMS ST(%)"},
+        {"NCM", "NCM"},
+        {"CCLASTRIB", "cClassTrib"},
+        {"CST_CCLASSTRIB", "CST IBS/CBS"},
+        {"CEST", "CEST"},
+        {"PIS", "CST PIS"},
+        {"ALIQ_PIS", "PIS Alíq.(%)"},
+        {"COFINS", "CST COFINS"},
+        {"ALIQ_COFINS", "COFINS Alíq.(%)"},
+        {"IPI", "CST IPI"},
+        {"ALIQ_IPI", "IPI Alíq.(%)"},
+        {"ORIGEM", "Origem"},
+        {"ICMS_OBS_FISCAL", "Obs. Fiscal ICMS"},
+        {"GENERO", "Gênero"},
+        {"ICMS_CODIGO_BENEFICIO_FISCAL", "Cód. Benefício Fiscal"},
+        {"CBS_ALIQUOTA", "CBS Alíq.(%)"},
+        {"CBS_REDUCAO_BC", "CBS Red.BC(%)"},
+        {"IBS_ALIQUOTAUF", "IBS Alíq. UF(%)"},
+        {"IBS_ALIQUOTAMUN", "IBS Alíq. Município(%)"},
+        {"IBS_REDUCAO_ALIQUOTA", "IBS Red. Alíq.(%)"},
+        {"IBS_ALIQUOTADIFERIMENTO", "IBS Alíq. Diferimento(%)"},
+        {"SANEADO", "Saneado"},
+        {"ATIVO", "Ativo"},
+    };
+    private static final String[] LAYOUT = new String[COLUNAS.length];
+    private static final Map<String, String> ALIAS_NORM = new HashMap<String, String>();
+    static {
+        for (int i = 0; i < COLUNAS.length; i++) {
+            LAYOUT[i] = COLUNAS[i][0];
+            for (String rotulo : COLUNAS[i]) {
+                ALIAS_NORM.put(normalizar(rotulo), COLUNAS[i][0]);
+            }
+        }
+    }
+
+    /** Normaliza o nome da coluna: remove acento, caixa e pontuacao -> mantem so A-Z e 0-9. */
+    private static String normalizar(String s) {
+        if (s == null) return "";
+        String n = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD);
+        n = n.replaceAll("\\p{M}+", "");
+        return n.toUpperCase().replaceAll("[^A-Z0-9]", "");
+    }
+
     public ProdutoImportExcelService(String path) throws IOException {
         this.path = path;
     }
@@ -102,12 +161,38 @@ public class ProdutoImportExcelService {
 
     private Map<String, Integer> mapearColunas(Row header) {
         Map<String, Integer> map = new HashMap<String, Integer>();
+        // 1) Casa por NOME: amigavel novo OU tecnico antigo (ignora acento/caixa/pontuacao).
         for (Cell c : header) {
             if (c == null) continue;
-            String nome = this.lerTexto(c).trim().toUpperCase();
-            if (!nome.isEmpty()) {
-                map.put(nome, c.getColumnIndex());
+            String bruto = this.lerTexto(c).trim();
+            if (bruto.isEmpty()) continue;
+            String canonico = ALIAS_NORM.get(normalizar(bruto));
+            if (canonico != null && !map.containsKey(canonico)) {
+                map.put(canonico, c.getColumnIndex());
             }
+        }
+        // 2) Fallback por POSICAO: resgata coluna cujo cabecalho veio torto/sem nome (ex.: versao
+        //    antiga gravou "0" no lugar de IBS_ALIQUOTAMUN). So entra se a posicao ainda nao foi
+        //    reivindicada por nome -> nunca sobrescreve um acerto; cabecalho travado mantem a ordem.
+        java.util.Set<Integer> usados = new java.util.HashSet<Integer>(map.values());
+        java.util.List<String> porPosicao = new java.util.ArrayList<String>();
+        java.util.List<String> ausentes = new java.util.ArrayList<String>();
+        for (int i = 0; i < LAYOUT.length; i++) {
+            String canonico = LAYOUT[i];
+            if (map.containsKey(canonico)) continue;
+            if (!usados.contains(i) && header.getCell(i) != null) {
+                map.put(canonico, i);
+                usados.add(i);
+                porPosicao.add(canonico);
+            } else {
+                ausentes.add(canonico);
+            }
+        }
+        if (!porPosicao.isEmpty()) {
+            TelaInicial.getLog("Colunas reconhecidas por posição (cabeçalho fora do padrão): " + String.join(", ", porPosicao));
+        }
+        if (!ausentes.isEmpty()) {
+            TelaInicial.getLog("Atenção: colunas não encontradas na planilha (serão lidas como vazias): " + String.join(", ", ausentes));
         }
         return map;
     }

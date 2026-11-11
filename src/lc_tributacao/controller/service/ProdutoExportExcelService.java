@@ -25,9 +25,20 @@ public class ProdutoExportExcelService {
     private Connection conn = null;
     private final List<Produto> listaProdutos = new ArrayList<Produto>();
 
+    // Senha da protecao da aba (anti-acidente): a contabilidade preenche os dados, mas nao
+    // renomeia/move/apaga o cabecalho -- o import casa as colunas pelo nome do cabecalho.
+    private static final String SENHA_CABECALHO = "lctrib";
+
     public ProdutoExportExcelService(Connection conn) throws SQLException, IOException {
         this.conn = conn;
         this.getListaDeProdutos();
+    }
+
+    /** Cria a celula ja com o estilo informado (todos os estilos de dados sao destravados). */
+    private Cell criarCelula(Row linha, int indice, CellStyle estilo) {
+        Cell celula = linha.createCell(indice);
+        celula.setCellStyle(estilo);
+        return celula;
     }
 
     public void gerarProdutosXls(String filePath) throws IOException, SQLException {
@@ -37,129 +48,111 @@ public class ProdutoExportExcelService {
             SXSSFWorkbook workbook = new SXSSFWorkbook(100);
             try {
 
-            // Estilo TEXTO para preservar zeros a esquerda no CCLASTRIB (ex: "000001")
+            // Estilo TEXTO para preservar zeros a esquerda (ex.: "000001") -- destravado p/ preenchimento
             CellStyle textStyle = workbook.createCellStyle();
             DataFormat dataFormat = workbook.createDataFormat();
             textStyle.setDataFormat(dataFormat.getFormat("@"));
+            textStyle.setLocked(false);
+
+            // Estilo comum (numeros / texto livre) -- destravado p/ a contabilidade preencher
+            CellStyle dataStyle = workbook.createCellStyle();
+            dataStyle.setLocked(false);
+
+            // Estilo do CABECALHO -- travado (a aba e protegida: impede renomear/mover/apagar) + negrito.
+            // A trava do cabecalho e o que garante que o import sempre reconheca as colunas no retorno.
+            CellStyle headerStyle = workbook.createCellStyle();
+            headerStyle.setLocked(true);
+            org.apache.poi.ss.usermodel.Font headerFont = workbook.createFont();
+            headerFont.setBold(true);
+            headerStyle.setFont(headerFont);
 
             Sheet sheet = workbook.createSheet("TRIBUTACAO");
             int linhas = this.listaProdutos.size();
             TelaInicial.progressBarValor.setMaximum(linhas);
 
+            // Cabecalho com nomes que a contabilidade entende. A ORDEM e fixa; o import reconhece
+            // tanto estes nomes quanto os tecnicos antigos (e por posicao, se o cabecalho vier torto).
+            String[] cabecalhos = {
+                "Cód. Produto", "Cód. Barras", "Descrição", "CFOP", "CST/CSOSN ICMS",
+                "ICMS Alíq.(%)", "ICMS Red.BC(%)", "FCP(%)", "ICMS ST(%)", "NCM",
+                "cClassTrib", "CST IBS/CBS", "CEST", "CST PIS", "PIS Alíq.(%)",
+                "CST COFINS", "COFINS Alíq.(%)", "CST IPI", "IPI Alíq.(%)", "Origem",
+                "Obs. Fiscal ICMS", "Gênero", "Cód. Benefício Fiscal", "CBS Alíq.(%)", "CBS Red.BC(%)",
+                "IBS Alíq. UF(%)", "IBS Alíq. Município(%)", "IBS Red. Alíq.(%)", "IBS Alíq. Diferimento(%)", "Saneado", "Ativo"
+            };
             Row cabecalho = sheet.createRow(0);
-            cabecalho.createCell(0).setCellValue("ID_PRODUTO");
-            cabecalho.createCell(1).setCellValue("BARRAS");
-            cabecalho.createCell(2).setCellValue("NOME");
-            cabecalho.createCell(3).setCellValue("CFOP");
-            cabecalho.createCell(4).setCellValue("CST");
-            cabecalho.createCell(5).setCellValue("ICMS_ALIQ");
-            cabecalho.createCell(6).setCellValue("ICMS_RED_BC");
-            cabecalho.createCell(7).setCellValue("ICMS_FCP");
-            cabecalho.createCell(8).setCellValue("ICMS_ST");
-            cabecalho.createCell(9).setCellValue("NCM");
-            cabecalho.createCell(10).setCellValue("CCLASTRIB");
-            cabecalho.createCell(11).setCellValue("CST_CCLASSTRIB");
-            cabecalho.createCell(12).setCellValue("CEST");
-            cabecalho.createCell(13).setCellValue("PIS");
-            cabecalho.createCell(14).setCellValue("ALIQ_PIS");
-            cabecalho.createCell(15).setCellValue("COFINS");
-            cabecalho.createCell(16).setCellValue("ALIQ_COFINS");
-            cabecalho.createCell(17).setCellValue("IPI");
-            cabecalho.createCell(18).setCellValue("ALIQ_IPI");
-            cabecalho.createCell(19).setCellValue("ORIGEM");
-            cabecalho.createCell(20).setCellValue("ICMS_OBS_FISCAL");
-            cabecalho.createCell(21).setCellValue("GENERO");
-            cabecalho.createCell(22).setCellValue("ICMS_CODIGO_BENEFICIO_FISCAL");
-            cabecalho.createCell(23).setCellValue("CBS_ALIQUOTA");
-            cabecalho.createCell(24).setCellValue("CBS_REDUCAO_BC");
-            cabecalho.createCell(25).setCellValue("IBS_ALIQUOTAUF");
-            cabecalho.createCell(26).setCellValue("IBS_ALIQUOTAMUN");
-            cabecalho.createCell(27).setCellValue("IBS_REDUCAO_ALIQUOTA");
-            cabecalho.createCell(28).setCellValue("IBS_ALIQUOTADIFERIMENTO");
-            cabecalho.createCell(29).setCellValue("SANEADO");
-            cabecalho.createCell(30).setCellValue("ATIVO");
+            for (int c = 0; c < cabecalhos.length; c++) {
+                Cell hc = cabecalho.createCell(c);
+                hc.setCellStyle(headerStyle);
+                hc.setCellValue(cabecalhos[c]);
+            }
 
             for (int i = 0; i < linhas; ++i) {
                 TelaInicial.progressBarValor.setValue(i + 1);
                 Produto p = this.listaProdutos.get(i);
                 Row linha = sheet.createRow(i + 1);
 
-                linha.createCell(0).setCellValue(p.getIdProduto().intValue());
-                linha.createCell(1).setCellValue(p.getBarras() == null ? "" : p.getBarras());
-                linha.createCell(2).setCellValue(p.getNome() == null ? "" : p.getNome());
+                // Toda celula de dados usa dataStyle/textStyle (ambos DESTRAVADOS). So o
+                // cabecalho fica travado -- ver protectSheet(SENHA_CABECALHO) no fim.
+                this.criarCelula(linha, 0, dataStyle).setCellValue(p.getIdProduto().intValue());
+                this.criarCelula(linha, 1, dataStyle).setCellValue(p.getBarras() == null ? "" : p.getBarras());
+                this.criarCelula(linha, 2, dataStyle).setCellValue(p.getNome() == null ? "" : p.getNome());
 
                 // CFOP, CST: texto para nao converter "5102" ou "102" em numero
-                Cell cfopCell = linha.createCell(3);
-                cfopCell.setCellStyle(textStyle);
-                cfopCell.setCellValue(p.getCfop() == null ? "" : p.getCfop());
+                this.criarCelula(linha, 3, textStyle).setCellValue(p.getCfop() == null ? "" : p.getCfop());
+                this.criarCelula(linha, 4, textStyle).setCellValue(p.getCst() == null ? "" : p.getCst());
 
-                Cell cstCell = linha.createCell(4);
-                cstCell.setCellStyle(textStyle);
-                cstCell.setCellValue(p.getCst() == null ? "" : p.getCst());
-
-                linha.createCell(5).setCellValue(p.getIcmsAliq());
-                linha.createCell(6).setCellValue(p.getIcmsAliqRedBc());
-                linha.createCell(7).setCellValue(p.getIcmsFcpAliq());
-                linha.createCell(8).setCellValue(p.getIcmsStAliq());
+                this.criarCelula(linha, 5, dataStyle).setCellValue(p.getIcmsAliq());
+                this.criarCelula(linha, 6, dataStyle).setCellValue(p.getIcmsAliqRedBc());
+                this.criarCelula(linha, 7, dataStyle).setCellValue(p.getIcmsFcpAliq());
+                this.criarCelula(linha, 8, dataStyle).setCellValue(p.getIcmsStAliq());
 
                 // NCM: texto para preservar zeros a esquerda (ex: "01234567")
-                Cell ncmCell = linha.createCell(9);
-                ncmCell.setCellStyle(textStyle);
-                ncmCell.setCellValue(p.getNcm() == null ? "" : p.getNcm());
+                this.criarCelula(linha, 9, textStyle).setCellValue(p.getNcm() == null ? "" : p.getNcm());
 
                 // CCLASTRIB: texto para preservar zeros a esquerda (ex: "000001")
-                Cell cclasstribCell = linha.createCell(10);
-                cclasstribCell.setCellStyle(textStyle);
-                cclasstribCell.setCellValue(p.getCclasstrib() == null ? "" : p.getCclasstrib());
+                this.criarCelula(linha, 10, textStyle).setCellValue(p.getCclasstrib() == null ? "" : p.getCclasstrib());
 
                 // CST_CCLASSTRIB: CST da classificacao tributaria (texto, preserva zeros)
-                Cell cstCclasCell = linha.createCell(11);
-                cstCclasCell.setCellStyle(textStyle);
-                cstCclasCell.setCellValue(p.getCclasstribCst() == null ? "" : p.getCclasstribCst());
+                this.criarCelula(linha, 11, textStyle).setCellValue(p.getCclasstribCst() == null ? "" : p.getCclasstribCst());
 
                 // CEST: texto para preservar zeros a esquerda (ex: "0234567")
-                Cell cestCell = linha.createCell(12);
-                cestCell.setCellStyle(textStyle);
-                cestCell.setCellValue(p.getCest() == null ? "" : p.getCest());
+                this.criarCelula(linha, 12, textStyle).setCellValue(p.getCest() == null ? "" : p.getCest());
 
                 // PIS, COFINS, IPI: texto para preservar zeros a esquerda (ex: "07", "01")
-                Cell pisCell = linha.createCell(13);
-                pisCell.setCellStyle(textStyle);
-                pisCell.setCellValue(p.getPis() == null ? "" : p.getPis());
-
-                linha.createCell(14).setCellValue(p.getPisAliq());
-
-                Cell cofinsCell = linha.createCell(15);
-                cofinsCell.setCellStyle(textStyle);
-                cofinsCell.setCellValue(p.getCofins() == null ? "" : p.getCofins());
-
-                linha.createCell(16).setCellValue(p.getCofinsAliq());
-
-                Cell ipiCell = linha.createCell(17);
-                ipiCell.setCellStyle(textStyle);
-                ipiCell.setCellValue(p.getIpi() == null ? "" : p.getIpi());
-
-                linha.createCell(18).setCellValue(p.getIpiAliq());
-                linha.createCell(19).setCellValue(p.getOrigem() == null ? "" : p.getOrigem());
-                linha.createCell(20).setCellValue(p.getIcmsObsFiscal() == null ? "" : p.getIcmsObsFiscal());
-                linha.createCell(21).setCellValue(p.getGenero() == null ? "" : p.getGenero());
+                this.criarCelula(linha, 13, textStyle).setCellValue(p.getPis() == null ? "" : p.getPis());
+                this.criarCelula(linha, 14, dataStyle).setCellValue(p.getPisAliq());
+                this.criarCelula(linha, 15, textStyle).setCellValue(p.getCofins() == null ? "" : p.getCofins());
+                this.criarCelula(linha, 16, dataStyle).setCellValue(p.getCofinsAliq());
+                this.criarCelula(linha, 17, textStyle).setCellValue(p.getIpi() == null ? "" : p.getIpi());
+                this.criarCelula(linha, 18, dataStyle).setCellValue(p.getIpiAliq());
+                this.criarCelula(linha, 19, dataStyle).setCellValue(p.getOrigem() == null ? "" : p.getOrigem());
+                this.criarCelula(linha, 20, dataStyle).setCellValue(p.getIcmsObsFiscal() == null ? "" : p.getIcmsObsFiscal());
+                this.criarCelula(linha, 21, dataStyle).setCellValue(p.getGenero() == null ? "" : p.getGenero());
 
                 // ICMS_CODIGO_BENEFICIO_FISCAL: texto para preservar zeros a esquerda
-                Cell icmsCodBenefCell = linha.createCell(22);
-                icmsCodBenefCell.setCellStyle(textStyle);
-                icmsCodBenefCell.setCellValue(p.getIcmsCodigoBeneficioFiscal() == null ? "" : p.getIcmsCodigoBeneficioFiscal());
+                this.criarCelula(linha, 22, textStyle).setCellValue(p.getIcmsCodigoBeneficioFiscal() == null ? "" : p.getIcmsCodigoBeneficioFiscal());
 
-                linha.createCell(23).setCellValue(p.getCbsAliquota() != null ? p.getCbsAliquota() : 0.0);
-                linha.createCell(24).setCellValue(p.getCbsReducaoBc() != null ? p.getCbsReducaoBc() : 0.0);
-                linha.createCell(25).setCellValue(p.getIbsAliquotauf() != null ? p.getIbsAliquotauf() : 0.0);
-                linha.createCell(26).setCellValue(p.getIbsAliquotamun() != null ? p.getIbsAliquotamun() : 0.0);
-                linha.createCell(27).setCellValue(p.getIbsReducaoAliquota() != null ? p.getIbsReducaoAliquota() : 0.0);
-                linha.createCell(28).setCellValue(p.getIbsAliquotadiferimento() != null ? p.getIbsAliquotadiferimento() : 0.0);
-                linha.createCell(29).setCellValue(p.getSaneado() == null ? "Não" : p.getSaneado());
+                this.criarCelula(linha, 23, dataStyle).setCellValue(p.getCbsAliquota() != null ? p.getCbsAliquota() : 0.0);
+                this.criarCelula(linha, 24, dataStyle).setCellValue(p.getCbsReducaoBc() != null ? p.getCbsReducaoBc() : 0.0);
+                this.criarCelula(linha, 25, dataStyle).setCellValue(p.getIbsAliquotauf() != null ? p.getIbsAliquotauf() : 0.0);
+                this.criarCelula(linha, 26, dataStyle).setCellValue(p.getIbsAliquotamun() != null ? p.getIbsAliquotamun() : 0.0);
+                this.criarCelula(linha, 27, dataStyle).setCellValue(p.getIbsReducaoAliquota() != null ? p.getIbsReducaoAliquota() : 0.0);
+                this.criarCelula(linha, 28, dataStyle).setCellValue(p.getIbsAliquotadiferimento() != null ? p.getIbsAliquotadiferimento() : 0.0);
+                this.criarCelula(linha, 29, dataStyle).setCellValue(p.getSaneado() == null ? "Não" : p.getSaneado());
 
                 // ATIVO: informativo, vem de produto.ativo (1 = Sim, 0 = Nao)
-                linha.createCell(30).setCellValue((p.getAtivo() == null || p.getAtivo() == 1) ? "Sim" : "Não");
+                this.criarCelula(linha, 30, dataStyle).setCellValue((p.getAtivo() == null || p.getAtivo() == 1) ? "Sim" : "Não");
             }
+            // AutoFiltro no cabecalho + dados: precisa EXISTIR para a contabilidade filtrar/ordenar numa aba
+            // protegida (no Excel nao da pra CRIAR filtro com a aba protegida, so usar um ja aplicado).
+            sheet.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(0, linhas, 0, cabecalhos.length - 1));
+            // Protege a aba: cabecalho (travado) nao pode ser alterado; dados ficam editaveis.
+            sheet.protectSheet(SENHA_CABECALHO);
+            // Libera ordenar e filtrar (AutoFiltro) para a contabilidade -- o cabecalho continua travado.
+            org.apache.poi.xssf.usermodel.XSSFSheet xssfSheet = workbook.getXSSFWorkbook().getSheet("TRIBUTACAO");
+            xssfSheet.lockSort(false);
+            xssfSheet.lockAutoFilter(false);
             workbook.write(fileOut);
             JOptionPane.showMessageDialog(null,
                 "Tabela exportada com sucesso! \n\n<html><b>Caminho:</b> " + filePath + "\\CLASSIFICAO DE TRIBUTOS.xlsx</html>",
