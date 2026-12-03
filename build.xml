@@ -70,4 +70,27 @@
     nbproject/build-impl.xml file. 
 
     -->
+
+    <!-- Gera um JAR unico (fat jar) com todas as libs embutidas, p/ o .exe dispensar a pasta lib. -->
+    <target name="-post-jar">
+        <property name="fat.jar" location="${dist.dir}/LC_TRIBUTACAO-completo.jar"/>
+        <property name="fat.stage" location="${build.dir}/fatjar-stage"/>
+        <delete dir="${fat.stage}"/>
+        <mkdir dir="${fat.stage}"/>
+        <!-- classes + recursos do proprio projeto, e todas as dependencias -->
+        <unzip dest="${fat.stage}">
+            <fileset file="${dist.jar}"/>
+            <fileset dir="${dist.dir}/lib" includes="*.jar"/>
+        </unzip>
+        <!-- remove assinaturas e module-info que atrapalham o uber-jar -->
+        <delete>
+            <fileset dir="${fat.stage}" includes="META-INF/*.SF,META-INF/*.DSA,META-INF/*.RSA,META-INF/*.EC,**/module-info.class"/>
+        </delete>
+        <jar destfile="${fat.jar}" basedir="${fat.stage}">
+            <manifest>
+                <attribute name="Main-Class" value="lc_tributacao.view.TelaInicial"/>
+            </manifest>
+        </jar>
+        <echo message="=== JAR unico gerado: ${fat.jar} (dispensa a pasta lib) ==="/>
+    </target>
 </project>

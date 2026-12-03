@@ -153,6 +153,8 @@ public class ProdutoExportExcelService {
             org.apache.poi.xssf.usermodel.XSSFSheet xssfSheet = workbook.getXSSFWorkbook().getSheet("TRIBUTACAO");
             xssfSheet.lockSort(false);
             xssfSheet.lockAutoFilter(false);
+            xssfSheet.lockFormatColumns(false); // permite AJUSTAR A LARGURA das colunas com a aba protegida
+            xssfSheet.lockFormatRows(false);    // e a altura das linhas (o cabecalho continua travado)
             workbook.write(fileOut);
             JOptionPane.showMessageDialog(null,
                 "Tabela exportada com sucesso! \n\n<html><b>Caminho:</b> " + filePath + "\\CLASSIFICAO DE TRIBUTOS.xlsx</html>",

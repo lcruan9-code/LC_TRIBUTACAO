@@ -95,6 +95,12 @@ public class TelaInicial extends javax.swing.JFrame {
         int larguraJanela = conteudo.width + molduras.left + molduras.right;
         int alturaJanela = conteudo.height + molduras.top + molduras.bottom;
 
+        // Folga inferior para os botoes nao ficarem cortados (cobre o titulo que o getInsets()
+        // subestima antes da janela aparecer) + uma margem pequena. Ajustado para a janela
+        // terminar logo abaixo dos botoes, sem sobra de espaco vazio.
+        final int FOLGA_INFERIOR = 45;
+        alturaJanela += FOLGA_INFERIOR;
+
         if (larguraJanela > tela.width || alturaJanela > tela.height) {
             java.awt.Container atual = getContentPane();
             javax.swing.JScrollPane rolagem = new javax.swing.JScrollPane(atual,

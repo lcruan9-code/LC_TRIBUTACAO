@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<launch4jConfig>
+  <dontWrapJar>false</dontWrapJar>
+  <headerType>gui</headerType>
+  <jar>dist\LC_TRIBUTACAO-completo.jar</jar>
+  <outfile>LC_TRIBUTACAO.exe</outfile>
+  <errTitle>LC Ajuste Tributario</errTitle>
+  <cmdLine></cmdLine>
+  <chdir>.</chdir>
+  <priority>normal</priority>
+  <downloadUrl>https://www.java.com/download</downloadUrl>
+  <supportUrl></supportUrl>
+  <stayAlive>false</stayAlive>
+  <restartOnCrash>false</restartOnCrash>
+  <manifest></manifest>
+  <icon>icone.ico</icon>
+  <jre>
+    <path>C:\LC sistemas - Softhouse\java</path>
+    <requiresJdk>false</requiresJdk>
+    <requires64Bit>false</requires64Bit>
+    <minVersion>1.8.0</minVersion>
+    <maxVersion></maxVersion>
+    <maxHeapSize>1280</maxHeapSize>
+  </jre>
+</launch4jConfig>

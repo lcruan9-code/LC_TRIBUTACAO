@@ -1,25 +1,40 @@
 package lc_tributacao.controller.service;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import lc_tributacao.model.entities.Produto;
 import lc_tributacao.view.TelaInicial;
+import org.apache.poi.openxml4j.exceptions.OpenXML4JException;
+import org.apache.poi.openxml4j.opc.OPCPackage;
+import org.apache.poi.openxml4j.opc.PackageAccess;
 import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.util.XMLHelper;
+import org.apache.poi.xssf.eventusermodel.ReadOnlySharedStringsTable;
+import org.apache.poi.xssf.eventusermodel.XSSFReader;
+import org.apache.poi.xssf.eventusermodel.XSSFSheetXMLHandler;
+import org.apache.poi.xssf.model.StylesTable;
+import org.apache.poi.xssf.usermodel.XSSFComment;
+import org.xml.sax.InputSource;
+import org.xml.sax.SAXException;
+import org.xml.sax.XMLReader;
 
 public class ProdutoImportExcelService {
     private final String path;
     private Map<String, Integer> colunas;
-    private final org.apache.poi.ss.usermodel.DataFormatter dataFormatter = new org.apache.poi.ss.usermodel.DataFormatter();
+    private final DataFormatter dataFormatter = new DataFormatter();
     private boolean avisouAliquotaInvalida = false;
 
     /**
@@ -89,43 +104,17 @@ public class ProdutoImportExcelService {
         return this.listaProdutos();
     }
 
+    /**
+     * Le a planilha em STREAMING (evento SAX) para suportar bases grandes (100k+ produtos)
+     * com memoria baixa e constante -- a planilha NAO e carregada inteira na RAM. O .xls antigo
+     * (<=65.536 linhas) cai na leitura classica (WorkbookFactory), que e suficiente p/ o tamanho dele.
+     */
     private List<Produto> listaProdutos() throws IOException, FileNotFoundException, NumberFormatException, IllegalStateException {
         ArrayList<Produto> produtos = new ArrayList<Produto>();
-        try (Workbook workbook = this.lerArquivo(this.path)) {
-            Sheet sheet = this.selecionarAbaTributacao(workbook);
-            Row header = sheet.getRow(0);
-            if (header == null) {
-                throw new IllegalStateException("Planilha sem cabeçalho na primeira linha.");
-            }
-            this.colunas = this.mapearColunas(header);
-            int totalLinhas = sheet.getLastRowNum(); // ultimo indice de linha (~total de produtos)
-            TelaInicial.progressBarValor.setMaximum(100);
-            TelaInicial.progressBarValor.setValue(0);
-            TelaInicial.progressBarDescricao.setString("Lendo planilha...");
-            int ultimoPct = -1;
-            int ignoradas = 0;
-            for (Row row : sheet) {
-                if (row.getRowNum() == 0) continue;
-                Produto produto = this.parseLinha(row);
-                // Ignora linhas sem ID de produto valido (linhas em branco / rodape).
-                // Sem isso, varios id_produto=0 colidem na chave primaria da tributacaotemp.
-                if (produto.getIdProduto() == null || produto.getIdProduto() == 0) {
-                    ignoradas++;
-                    continue;
-                }
-                produtos.add(produto);
-                if (totalLinhas > 0) {
-                    int pct = (int) ((long) row.getRowNum() * 100L / totalLinhas);
-                    if (pct != ultimoPct) {
-                        ultimoPct = pct;
-                        TelaInicial.progressBarValor.setValue(pct);
-                        TelaInicial.progressBarDescricao.setString("Lendo planilha: " + pct + "%");
-                    }
-                }
-            }
-            if (ignoradas > 0) {
-                TelaInicial.getLog("Linhas ignoradas (sem ID de produto válido): " + ignoradas);
-            }
+        if (this.path != null && this.path.toLowerCase().endsWith(".xls")) {
+            this.lerLegadoXls(produtos);
+        } else {
+            this.lerXlsxStreaming(produtos);
         }
         TelaInicial.getLog("\n**** LOG ****\nProdutos na planilha: " + produtos.size());
         if (produtos.isEmpty()) {
@@ -134,14 +123,157 @@ public class ProdutoImportExcelService {
         return produtos;
     }
 
+    // ---------------------- Leitura .xlsx em STREAMING (SAX, memoria constante) ----------------------
+
+    private void lerXlsxStreaming(List<Produto> produtos) throws IOException {
+        try (OPCPackage pkg = OPCPackage.open(new File(this.path), PackageAccess.READ)) {
+            ReadOnlySharedStringsTable sst = new ReadOnlySharedStringsTable(pkg);
+            XSSFReader reader = new XSSFReader(pkg);
+            StylesTable styles = reader.getStylesTable();
+            InputStream aba = this.abrirAbaTributacao(reader);
+            if (aba == null) {
+                throw new IllegalStateException("Planilha sem abas.");
+            }
+            try {
+                TelaInicial.progressBarValor.setIndeterminate(true);
+                TelaInicial.progressBarDescricao.setString("Lendo planilha...");
+                // Locale.US: numeros vem com ponto decimal; returnDoubleValue ainda aceita virgula.
+                DataFormatter df = new DataFormatter(Locale.US);
+                XSSFSheetXMLHandler.SheetContentsHandler handler = new LinhaHandler(produtos);
+                XMLReader xr = XMLHelper.newXMLReader();
+                xr.setContentHandler(new XSSFSheetXMLHandler(styles, sst, handler, df, false));
+                xr.parse(new InputSource(aba));
+            } finally {
+                aba.close();
+                TelaInicial.progressBarValor.setIndeterminate(false);
+            }
+        } catch (OpenXML4JException | SAXException | javax.xml.parsers.ParserConfigurationException e) {
+            throw new IOException("Falha ao ler a planilha (.xlsx): " + e.getMessage(), e);
+        }
+    }
+
     /**
-     * Escolhe a aba com os dados dos produtos. O arquivo de "revisao de tributacao"
-     * pode trazer uma aba de RESUMO antes da aba de dados, entao nao basta pegar a
-     * primeira (getSheetAt(0)): procura a aba "TRIBUTACAO" (nome gerado na exportacao);
-     * se nao houver, usa a primeira aba cujo cabecalho tenha a coluna ID_PRODUTO;
-     * por ultimo, cai na primeira aba.
+     * Escolhe a aba de dados no .xlsx: "TRIBUTACAO" por nome (como gerado na exportacao e nos
+     * arquivos de revisao, que trazem RESUMO na frente); se nao houver, cai na 1a aba (a trava
+     * de "nenhum produto valido" protege contra ler a aba errada e apagar os grupos).
      */
-    private Sheet selecionarAbaTributacao(Workbook workbook) {
+    private InputStream abrirAbaTributacao(XSSFReader reader) throws IOException, OpenXML4JException {
+        XSSFReader.SheetIterator it = (XSSFReader.SheetIterator) reader.getSheetsData();
+        while (it.hasNext()) {
+            InputStream s = it.next();
+            String nome = it.getSheetName();
+            if (nome != null && "TRIBUTACAO".equalsIgnoreCase(nome.trim())) {
+                return s;
+            }
+            s.close();
+        }
+        XSSFReader.SheetIterator it2 = (XSSFReader.SheetIterator) reader.getSheetsData();
+        if (it2.hasNext()) {
+            TelaInicial.getLog("Aviso: aba 'TRIBUTACAO' nao encontrada; lendo a 1a aba.");
+            return it2.next();
+        }
+        return null;
+    }
+
+    /** Handler SAX: a 1a linha com conteudo e o cabecalho (monta o mapa de colunas); as demais viram produtos. */
+    private class LinhaHandler implements XSSFSheetXMLHandler.SheetContentsHandler {
+        private final List<Produto> destino;
+        private Map<Integer, String> linha;
+        private boolean cabecalhoLido = false;
+        private int lidas = 0;
+        private int ignoradas = 0;
+
+        LinhaHandler(List<Produto> destino) {
+            this.destino = destino;
+        }
+
+        @Override
+        public void startRow(int rowNum) {
+            this.linha = new HashMap<Integer, String>();
+        }
+
+        @Override
+        public void cell(String cellReference, String formattedValue, XSSFComment comment) {
+            if (formattedValue == null) {
+                return;
+            }
+            int col = (cellReference == null) ? -1 : colunaDoRef(cellReference);
+            if (col >= 0) {
+                this.linha.put(col, formattedValue);
+            }
+        }
+
+        @Override
+        public void endRow(int rowNum) {
+            if (this.linha == null || this.linha.isEmpty()) {
+                return; // linha vazia: ignora (vale tambem p/ uma eventual linha em branco antes do cabecalho)
+            }
+            if (!this.cabecalhoLido) {
+                ProdutoImportExcelService.this.colunas = mapearColunas(this.linha);
+                this.cabecalhoLido = true;
+                return;
+            }
+            Produto produto = parseLinha(this.linha);
+            // Ignora linhas sem ID de produto valido (linhas em branco / rodape): id=0 colidiria na PK da temp.
+            if (produto.getIdProduto() == null || produto.getIdProduto() == 0) {
+                this.ignoradas++;
+                return;
+            }
+            this.destino.add(produto);
+            this.lidas++;
+            if (this.lidas % 5000 == 0) {
+                TelaInicial.progressBarDescricao.setString("Lendo planilha: " + this.lidas + " produtos");
+            }
+        }
+
+        @Override
+        public void headerFooter(String text, boolean isHeader, String tagName) {
+            // nao usamos cabecalho/rodape de impressao
+        }
+    }
+
+    /** Converte a referencia de celula (ex.: "A1", "AB27") no indice 0-based da coluna. */
+    private static int colunaDoRef(String ref) {
+        int col = 0;
+        for (int i = 0; i < ref.length(); i++) {
+            char c = ref.charAt(i);
+            if (c >= '0' && c <= '9') {
+                break;
+            }
+            if (c >= 'A' && c <= 'Z') {
+                col = col * 26 + (c - 'A' + 1);
+            } else if (c >= 'a' && c <= 'z') {
+                col = col * 26 + (c - 'a' + 1);
+            }
+        }
+        return col - 1;
+    }
+
+    // ---------------------- Leitura .xls legada (classica; arquivos pequenos <=65k linhas) ----------------------
+
+    private void lerLegadoXls(List<Produto> produtos) throws IOException {
+        try (FileInputStream in = new FileInputStream(this.path);
+             Workbook workbook = WorkbookFactory.create(in)) {
+            Sheet sheet = this.selecionarAbaLegada(workbook);
+            Row header = sheet.getRow(0);
+            if (header == null) {
+                throw new IllegalStateException("Planilha sem cabecalho na primeira linha.");
+            }
+            this.colunas = this.mapearColunas(this.mapaDaLinha(header));
+            for (Row row : sheet) {
+                if (row.getRowNum() == 0) {
+                    continue;
+                }
+                Produto produto = this.parseLinha(this.mapaDaLinha(row));
+                if (produto.getIdProduto() == null || produto.getIdProduto() == 0) {
+                    continue;
+                }
+                produtos.add(produto);
+            }
+        }
+    }
+
+    private Sheet selecionarAbaLegada(Workbook workbook) {
         Sheet porNome = workbook.getSheet("TRIBUTACAO");
         if (porNome != null) {
             return porNome;
@@ -151,7 +283,7 @@ public class ProdutoImportExcelService {
             Row h = cand.getRow(0);
             if (h == null) continue;
             for (Cell c : h) {
-                if ("ID_PRODUTO".equals(this.lerTexto(c).trim().toUpperCase())) {
+                if ("IDPRODUTO".equals(normalizar(this.lerTexto(c)))) {
                     return cand;
                 }
             }
@@ -159,28 +291,53 @@ public class ProdutoImportExcelService {
         return workbook.getSheetAt(0);
     }
 
-    private Map<String, Integer> mapearColunas(Row header) {
+    private Map<Integer, String> mapaDaLinha(Row row) {
+        Map<Integer, String> m = new HashMap<Integer, String>();
+        for (Cell c : row) {
+            if (c == null) continue;
+            String v = this.lerTexto(c);
+            if (v != null && !v.isEmpty()) {
+                m.put(c.getColumnIndex(), v);
+            }
+        }
+        return m;
+    }
+
+    /**
+     * Le qualquer celula como texto SEM alterar a celula (usado so na leitura .xls legada).
+     * Em POI 5.2.5, cell.setCellType(STRING) numa celula que JA e STRING zera o valor; por isso
+     * a leitura passa pelo DataFormatter.
+     */
+    private String lerTexto(Cell cell) {
+        if (cell == null) {
+            return "";
+        }
+        return this.dataFormatter.formatCellValue(cell);
+    }
+
+    // ---------------------- Mapeamento de colunas e parse (comum aos dois caminhos) ----------------------
+
+    private Map<String, Integer> mapearColunas(Map<Integer, String> header) {
         Map<String, Integer> map = new HashMap<String, Integer>();
         // 1) Casa por NOME: amigavel novo OU tecnico antigo (ignora acento/caixa/pontuacao).
-        for (Cell c : header) {
-            if (c == null) continue;
-            String bruto = this.lerTexto(c).trim();
+        for (Map.Entry<Integer, String> e : header.entrySet()) {
+            String bruto = e.getValue() == null ? "" : e.getValue().trim();
             if (bruto.isEmpty()) continue;
             String canonico = ALIAS_NORM.get(normalizar(bruto));
             if (canonico != null && !map.containsKey(canonico)) {
-                map.put(canonico, c.getColumnIndex());
+                map.put(canonico, e.getKey());
             }
         }
         // 2) Fallback por POSICAO: resgata coluna cujo cabecalho veio torto/sem nome (ex.: versao
         //    antiga gravou "0" no lugar de IBS_ALIQUOTAMUN). So entra se a posicao ainda nao foi
-        //    reivindicada por nome -> nunca sobrescreve um acerto; cabecalho travado mantem a ordem.
+        //    reivindicada por nome -> nunca sobrescreve um acerto.
         java.util.Set<Integer> usados = new java.util.HashSet<Integer>(map.values());
         java.util.List<String> porPosicao = new java.util.ArrayList<String>();
         java.util.List<String> ausentes = new java.util.ArrayList<String>();
         for (int i = 0; i < LAYOUT.length; i++) {
             String canonico = LAYOUT[i];
             if (map.containsKey(canonico)) continue;
-            if (!usados.contains(i) && header.getCell(i) != null) {
+            if (!usados.contains(i) && header.containsKey(i)) {
                 map.put(canonico, i);
                 usados.add(i);
                 porPosicao.add(canonico);
@@ -197,123 +354,70 @@ public class ProdutoImportExcelService {
         return map;
     }
 
-    private Cell getCell(Row row, String nomeColuna) {
-        Integer idx = this.colunas.get(nomeColuna.toUpperCase());
-        if (idx == null) return null;
-        return row.getCell(idx);
-    }
-
-    /**
-     * Le qualquer celula como texto SEM alterar a celula.
-     * IMPORTANTE: em POI 5.2.5, cell.setCellType(CellType.STRING) numa celula que JA e
-     * STRING zera o valor. Por isso toda leitura de texto passa por aqui (DataFormatter).
-     */
-    private String lerTexto(Cell cell) {
-        if (cell == null) {
+    /** Valor (texto) da coluna canonica na linha, ou "" se a coluna nao existe/esta vazia. */
+    private String texto(Map<Integer, String> linha, String canonico) {
+        Integer idx = (this.colunas == null) ? null : this.colunas.get(canonico);
+        if (idx == null) {
             return "";
         }
-        return this.dataFormatter.formatCellValue(cell);
+        String v = linha.get(idx);
+        return v == null ? "" : v;
     }
 
-    // WorkbookFactory detecta o formato automaticamente: le tanto .xls (HSSF)
-    // quanto .xlsx (XSSF), entao planilhas antigas continuam funcionando.
-    private Workbook lerArquivo(String filePath) throws IOException {
-        FileInputStream inputStream = new FileInputStream(filePath);
-        return WorkbookFactory.create(inputStream);
-    }
-
-    // Colunas lidas pelo NOME do cabecalho (case-insensitive, com trim).
-    // Ordem da planilha não importa; basta o nome do cabeçalho bater.
-    // Coluna SANEADO é ignorada (apenas informativa).
-    private Produto parseLinha(Row row) {
+    private Produto parseLinha(Map<Integer, String> linha) {
         Produto produto = new Produto();
 
-        Cell idProdutoCell     = this.getCell(row, "ID_PRODUTO");
-        Cell barrasCell        = this.getCell(row, "BARRAS");
-        Cell nomeCell          = this.getCell(row, "NOME");
-        Cell cfopCell          = this.getCell(row, "CFOP");
-        Cell cstCell           = this.getCell(row, "CST");
-        Cell icmsAliqCell      = this.getCell(row, "ICMS_ALIQ");
-        Cell icmsAliqRedBcCell = this.getCell(row, "ICMS_RED_BC");
-        Cell icmsFcpCell       = this.getCell(row, "ICMS_FCP");
-        Cell icmsStCell        = this.getCell(row, "ICMS_ST");
-        Cell ncmCell           = this.getCell(row, "NCM");
-        Cell cclasstribCell    = this.getCell(row, "CCLASTRIB");
-        Cell cstCclasCell      = this.getCell(row, "CST_CCLASSTRIB");
-        Cell cestCell          = this.getCell(row, "CEST");
-        Cell pisCell           = this.getCell(row, "PIS");
-        Cell pisAliqCell       = this.getCell(row, "ALIQ_PIS");
-        Cell cofinsCell        = this.getCell(row, "COFINS");
-        Cell cofinsAliqCell    = this.getCell(row, "ALIQ_COFINS");
-        Cell ipiCell           = this.getCell(row, "IPI");
-        Cell ipiAliqCell       = this.getCell(row, "ALIQ_IPI");
-        Cell origemCell        = this.getCell(row, "ORIGEM");
-        Cell obsFiscalCell     = this.getCell(row, "ICMS_OBS_FISCAL");
-        Cell generoCell              = this.getCell(row, "GENERO");
-        Cell icmsCodBenefCell        = this.getCell(row, "ICMS_CODIGO_BENEFICIO_FISCAL");
-        Cell cbsAliquotaCell         = this.getCell(row, "CBS_ALIQUOTA");
-        Cell cbsReducaoBcCell        = this.getCell(row, "CBS_REDUCAO_BC");
-        Cell ibsAliquotaufCell       = this.getCell(row, "IBS_ALIQUOTAUF");
-        Cell ibsAliquotamunCell      = this.getCell(row, "IBS_ALIQUOTAMUN");
-        Cell ibsReducaoAliquotaCell  = this.getCell(row, "IBS_REDUCAO_ALIQUOTA");
-        Cell ibsDiferimentoCell      = this.getCell(row, "IBS_ALIQUOTADIFERIMENTO");
-        // SANEADO ignorada — apenas informativa
-
-        if (idProdutoCell != null) {
-            produto.setIdProduto(this.returnIntegerValue(idProdutoCell));
-        } else {
-            produto.setIdProduto(0);
-        }
-        produto.setBarras(this.sanitizarTexto(this.lerTexto(barrasCell), 30));
-        produto.setNome(this.sanitizarTexto(this.lerTexto(nomeCell), 255));
-        produto.setCfop(this.lerTexto(cfopCell));
-        produto.setCst(this.getCstFormatado(this.lerTexto(cstCell)));
-        produto.setIcmsAliq(icmsAliqCell != null ? this.returnDoubleValue(icmsAliqCell) : 0.0);
-        produto.setIcmsAliqRedBc(icmsAliqRedBcCell != null ? this.returnDoubleValue(icmsAliqRedBcCell) : 0.0);
-        produto.setIcmsFcpAliq(icmsFcpCell != null ? this.returnDoubleValue(icmsFcpCell) : 0.0);
-        produto.setIcmsStAliq(icmsStCell != null ? this.returnDoubleValue(icmsStCell) : 0.0);
-        produto.setNcm(this.getNcmFormatado(this.lerTexto(ncmCell)));
+        produto.setIdProduto(this.returnIntegerValue(this.texto(linha, "ID_PRODUTO")));
+        produto.setBarras(this.sanitizarTexto(this.texto(linha, "BARRAS"), 30));
+        produto.setNome(this.sanitizarTexto(this.texto(linha, "NOME"), 255));
+        produto.setCfop(this.texto(linha, "CFOP"));
+        produto.setCst(this.getCstFormatado(this.texto(linha, "CST")));
+        produto.setIcmsAliq(this.returnDoubleValue(this.texto(linha, "ICMS_ALIQ")));
+        produto.setIcmsAliqRedBc(this.returnDoubleValue(this.texto(linha, "ICMS_RED_BC")));
+        produto.setIcmsFcpAliq(this.returnDoubleValue(this.texto(linha, "ICMS_FCP")));
+        produto.setIcmsStAliq(this.returnDoubleValue(this.texto(linha, "ICMS_ST")));
+        produto.setNcm(this.getNcmFormatado(this.texto(linha, "NCM")));
 
         // CCLASTRIB: tratamento especial para preservar zeros a esquerda
-        produto.setCclasstrib(this.getCclasstribFormatado(cclasstribCell));
+        produto.setCclasstrib(this.getCclasstribFormatado(this.texto(linha, "CCLASTRIB")));
 
         // CST_CCLASSTRIB: CST da classificacao tributaria (getCstFormatado garante 3 digitos)
-        String cstCclas = this.lerTexto(cstCclasCell).trim();
+        String cstCclas = this.texto(linha, "CST_CCLASSTRIB").trim();
         produto.setCclasstribCst(cstCclas.isEmpty() ? "" : this.getCstFormatado(cstCclas));
 
-        produto.setCest(this.getCestFormatado(this.lerTexto(cestCell)));
+        produto.setCest(this.getCestFormatado(this.texto(linha, "CEST")));
 
-        String pis = this.lerTexto(pisCell).trim();
+        String pis = this.texto(linha, "PIS").trim();
         produto.setPis(pis.isEmpty() ? "07" : this.getPisCofinsIpiFormatado(pis));
-        produto.setPisAliq(pisAliqCell != null ? this.returnDoubleValue(pisAliqCell) : 0.0);
+        produto.setPisAliq(this.returnDoubleValue(this.texto(linha, "ALIQ_PIS")));
 
-        String cofins = this.lerTexto(cofinsCell).trim();
+        String cofins = this.texto(linha, "COFINS").trim();
         produto.setCofins(cofins.isEmpty() ? "07" : this.getPisCofinsIpiFormatado(cofins));
-        produto.setCofinsAliq(cofinsAliqCell != null ? this.returnDoubleValue(cofinsAliqCell) : 0.0);
+        produto.setCofinsAliq(this.returnDoubleValue(this.texto(linha, "ALIQ_COFINS")));
 
-        String ipi = this.lerTexto(ipiCell).trim();
+        String ipi = this.texto(linha, "IPI").trim();
         produto.setIpi(ipi.isEmpty() ? "" : this.getPisCofinsIpiFormatado(ipi));
-        produto.setIpiAliq(ipiAliqCell != null ? this.returnDoubleValue(ipiAliqCell) : 0.0);
+        produto.setIpiAliq(this.returnDoubleValue(this.texto(linha, "ALIQ_IPI")));
 
-        String origem = this.lerTexto(origemCell).trim();
+        String origem = this.texto(linha, "ORIGEM").trim();
         produto.setOrigem(origem.isEmpty() ? "0" : origem);
 
-        produto.setIcmsObsFiscal(this.sanitizarTexto(this.lerTexto(obsFiscalCell)));
+        produto.setIcmsObsFiscal(this.sanitizarTexto(this.texto(linha, "ICMS_OBS_FISCAL")));
 
-        String genero = this.lerTexto(generoCell).trim();
+        String genero = this.texto(linha, "GENERO").trim();
         if (genero.isEmpty() && produto.getNcm() != null && produto.getNcm().length() >= 2) {
             genero = produto.getNcm().substring(0, 2);
         }
         produto.setGenero(genero);
 
-        produto.setIcmsCodigoBeneficioFiscal(this.lerTexto(icmsCodBenefCell).trim());
+        produto.setIcmsCodigoBeneficioFiscal(this.texto(linha, "ICMS_CODIGO_BENEFICIO_FISCAL").trim());
 
-        produto.setCbsAliquota(cbsAliquotaCell != null ? this.returnDoubleValue(cbsAliquotaCell) : 0.0);
-        produto.setCbsReducaoBc(cbsReducaoBcCell != null ? this.returnDoubleValue(cbsReducaoBcCell) : 0.0);
-        produto.setIbsAliquotauf(ibsAliquotaufCell != null ? this.returnDoubleValue(ibsAliquotaufCell) : 0.0);
-        produto.setIbsAliquotamun(ibsAliquotamunCell != null ? this.returnDoubleValue(ibsAliquotamunCell) : 0.0);
-        produto.setIbsReducaoAliquota(ibsReducaoAliquotaCell != null ? this.returnDoubleValue(ibsReducaoAliquotaCell) : 0.0);
-        produto.setIbsAliquotadiferimento(ibsDiferimentoCell != null ? this.returnDoubleValue(ibsDiferimentoCell) : 0.0);
+        produto.setCbsAliquota(this.returnDoubleValue(this.texto(linha, "CBS_ALIQUOTA")));
+        produto.setCbsReducaoBc(this.returnDoubleValue(this.texto(linha, "CBS_REDUCAO_BC")));
+        produto.setIbsAliquotauf(this.returnDoubleValue(this.texto(linha, "IBS_ALIQUOTAUF")));
+        produto.setIbsAliquotamun(this.returnDoubleValue(this.texto(linha, "IBS_ALIQUOTAMUN")));
+        produto.setIbsReducaoAliquota(this.returnDoubleValue(this.texto(linha, "IBS_REDUCAO_ALIQUOTA")));
+        produto.setIbsAliquotadiferimento(this.returnDoubleValue(this.texto(linha, "IBS_ALIQUOTADIFERIMENTO")));
 
         return produto;
     }
@@ -321,9 +425,7 @@ public class ProdutoImportExcelService {
     /**
      * Remove caracteres que quebram a insercao no MySQL independente do charset da coluna:
      * o caractere de substituicao Unicode (U+FFFD), surrogates (emoji / 4 bytes) e caracteres
-     * de controle. Mantem ASCII e Latin-1 (acentos do portugues), garantindo que o texto seja
-     * sempre gravavel em latin1/utf8/utf8mb4. Campos de texto livre (nome, barras, obs fiscal)
-     * sao apenas informativos — a chave da tributacaotemp e o id_produto.
+     * de controle. Mantem ASCII e Latin-1 (acentos do portugues).
      */
     private String sanitizarTexto(String s) {
         return sanitizarTexto(s, Integer.MAX_VALUE);
@@ -341,89 +443,78 @@ public class ProdutoImportExcelService {
             } else if (c >= 0x20 && c <= 0xFF && c != 0x7F) {
                 sb.append(c);
             }
-            // descarta: U+FFFD, surrogates, caracteres de controle e qualquer char > U+00FF
         }
         String r = sb.toString().trim();
         if (r.length() > maxLen) {
-            r = r.substring(0, maxLen); // evita "Data too long" nas colunas VARCHAR da temp
+            r = r.substring(0, maxLen);
         }
         return r;
     }
 
-    private Integer returnIntegerValue(Cell integerValueCell) {
-        if (integerValueCell == null) {
+    private Integer returnIntegerValue(String s) {
+        if (s == null) {
+            return 0;
+        }
+        s = s.trim();
+        if (s.isEmpty()) {
             return 0;
         }
         try {
-            if (integerValueCell.getCellType() == CellType.NUMERIC) {
-                return (int) Math.round(integerValueCell.getNumericCellValue());
-            }
-            if (integerValueCell.getCellType() == CellType.STRING) {
-                String s = integerValueCell.getStringCellValue().trim();
-                if (s.isEmpty()) {
-                    return 0;
-                }
-                // Double.parseDouble aceita "100000" e "100000.0" (o .xlsx as vezes
-                // devolve o ID com decimal); Integer.parseInt falharia em "100000.0".
-                return (int) Math.round(Double.parseDouble(s));
-            }
+            // Double.parseDouble aceita "100000" e "100000.0" (o .xlsx as vezes traz o ID com decimal).
+            return (int) Math.round(Double.parseDouble(s));
         } catch (NumberFormatException e) {
             return 0; // celula nao-numerica (ex: rodape) -> tratada como linha invalida
         }
-        return 0;
     }
 
-    private Double returnDoubleValue(Cell doubleValueCell) {
-        if (doubleValueCell == null) {
+    private Double returnDoubleValue(String cellValue) {
+        if (cellValue == null) {
             return 0.0;
         }
-        String cellValue = "";
-        if (doubleValueCell.getCellType() == CellType.STRING) {
-            cellValue = doubleValueCell.getStringCellValue().trim();
-            if (cellValue.contains(",") && cellValue.contains(".")) {
-                cellValue = cellValue.replace(".", "").replace(",", ".");
-            } else if (cellValue.contains(",")) {
-                cellValue = cellValue.replace(",", ".");
-            }
-            if (cellValue.isEmpty()) {
-                return 0.0;
-            }
-            try {
-                return Double.parseDouble(cellValue);
-            } catch (NumberFormatException e) {
-                // Coluna de aliquota com conteudo nao-numerico (ex.: observacao/base legal
-                // que caiu numa coluna numerica por desalinhamento da planilha). Assume 0.0
-                // para nao interromper a importacao inteira -- mesmo criterio do leitor de ID.
-                if (!this.avisouAliquotaInvalida) {
-                    this.avisouAliquotaInvalida = true;
-                    String amostra = cellValue.length() > 40 ? cellValue.substring(0, 40) + "..." : cellValue;
-                    TelaInicial.getLog("Atencao: valor nao-numerico em coluna de aliquota assumido como 0,000 (ex.: \"" + amostra + "\"). Confira o alinhamento das colunas da planilha.");
-                }
-                return 0.0;
-            }
+        cellValue = cellValue.trim();
+        if (cellValue.isEmpty()) {
+            return 0.0;
         }
-        if (doubleValueCell.getCellType() == CellType.NUMERIC) {
-            return doubleValueCell.getNumericCellValue();
+        if (cellValue.contains(",") && cellValue.contains(".")) {
+            cellValue = cellValue.replace(".", "").replace(",", ".");
+        } else if (cellValue.contains(",")) {
+            cellValue = cellValue.replace(",", ".");
         }
-        return 0.0;
+        try {
+            return Double.parseDouble(cellValue);
+        } catch (NumberFormatException e) {
+            // Coluna de aliquota com conteudo nao-numerico (ex.: observacao/base legal que caiu numa
+            // coluna numerica por desalinhamento). Assume 0.0 para nao interromper a importacao inteira.
+            if (!this.avisouAliquotaInvalida) {
+                this.avisouAliquotaInvalida = true;
+                String amostra = cellValue.length() > 40 ? cellValue.substring(0, 40) + "..." : cellValue;
+                TelaInicial.getLog("Atencao: valor nao-numerico em coluna de aliquota assumido como 0,000 (ex.: \"" + amostra + "\"). Confira o alinhamento das colunas da planilha.");
+            }
+            return 0.0;
+        }
     }
 
     /**
-     * Le CCLASTRIB preservando zeros a esquerda.
-     * O Excel exportado usa formato TEXTO (@), mantendo "000001" como "000001".
-     * Caso a celula seja NUMERIC (Excel converteu o valor), reconstroi com padding de 6 digitos.
+     * Le CCLASTRIB preservando zeros a esquerda. O Excel exportado usa formato TEXTO (@),
+     * mantendo "000001". Se o valor vier como numero puro (Excel converteu e perdeu os zeros),
+     * reconstroi com padding de 6 digitos.
      */
-    private String getCclasstribFormatado(Cell cell) {
-        if (cell == null) return "";
-        if (cell.getCellType() == CellType.NUMERIC) {
-            long val = (long) cell.getNumericCellValue();
-            String numStr = String.valueOf(val);
-            while (numStr.length() < 6) {
-                numStr = "0" + numStr;
-            }
-            return numStr;
+    private String getCclasstribFormatado(String v) {
+        if (v == null) {
+            return "";
         }
-        return this.lerTexto(cell).trim();
+        v = v.trim();
+        if (v.isEmpty()) {
+            return "";
+        }
+        if (v.matches("\\d+") && v.length() < 6) {
+            StringBuilder sb = new StringBuilder(v);
+            while (sb.length() < 6) {
+                sb.insert(0, '0');
+            }
+            return sb.toString();
+        }
+        return v;
     }
 
     private String getCstFormatado(String cst) {
