@@ -21,6 +21,7 @@ import lc_tributacao.controller.conexao.GenericMysqlDAO;
 import lc_tributacao.controller.service.BancoDadosService;
 import lc_tributacao.controller.service.ProdutoExportExcelService;
 import lc_tributacao.controller.service.ProdutoImportExcelService;
+import lc_tributacao.controller.service.RegistroGoogleService;
 import lc_tributacao.model.dao.CestDao;
 import lc_tributacao.model.dao.EmpresaDao;
 import lc_tributacao.model.dao.GrupoTributacaoDao;
@@ -345,7 +346,11 @@ public class TelaInicial extends javax.swing.JFrame {
                 ProdutoDao prodDao = new ProdutoDao(this.conn);
                 ProdutoImportExcelService prodServic = new ProdutoImportExcelService(this.filePath);
                 List<Produto> listaDeProdutos = prodServic.getProdutosDoArquivoExcel();
-                prodDao.iniciarProcesso(listaDeProdutos);
+                // O CNPJ da planilha e o que liga a importacao a extracao; planilha antiga usa o do banco.
+                final Empresa empresa = prodServic.getEmpresaDaPlanilha() != null
+                        ? prodServic.getEmpresaDaPlanilha() : new EmpresaDao(this.conn).getEmpresaPadrao();
+                final File planilha = new File(this.filePath);
+                prodDao.iniciarProcesso(listaDeProdutos, () -> RegistroGoogleService.registrarImportacao(empresa, planilha));
             } catch (Exception e) {
                 TelaInicial.getLog("\n**** ATENÇÃO ****\nErro ao importar/atualizar: " + e.getMessage());
                 e.printStackTrace();
@@ -432,7 +437,8 @@ public class TelaInicial extends javax.swing.JFrame {
         });
     }
 
-    public static void getLog(String texto) {
+    /** synchronized: o registro no Google escreve no log de outra thread. */
+    public static synchronized void getLog(String texto) {
         txtLogError.setText(txtLogError.getText() + texto + "\n");
     }
 

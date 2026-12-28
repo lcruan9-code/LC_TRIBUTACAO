@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import lc_tributacao.model.entities.Empresa;
 import lc_tributacao.model.entities.Produto;
 import lc_tributacao.view.TelaInicial;
 import org.apache.poi.openxml4j.exceptions.OpenXML4JException;
@@ -36,6 +37,7 @@ public class ProdutoImportExcelService {
     private Map<String, Integer> colunas;
     private final DataFormatter dataFormatter = new DataFormatter();
     private boolean avisouAliquotaInvalida = false;
+    private Empresa empresaDaPlanilha = null;
 
     /**
      * Colunas da planilha: {nome tecnico (canonico), nome amigavel da contabilidade}.
@@ -86,6 +88,9 @@ public class ProdutoImportExcelService {
                 ALIAS_NORM.put(normalizar(rotulo), COLUNAS[i][0]);
             }
         }
+        // So por NOME (fora do LAYOUT): por posicao, uma coluna extra da contabilidade viraria CNPJ.
+        ALIAS_NORM.put(normalizar("CNPJ"), "CNPJ");
+        ALIAS_NORM.put(normalizar("Razão Social"), "RAZAO");
     }
 
     /** Normaliza o nome da coluna: remove acento, caixa e pontuacao -> mantem so A-Z e 0-9. */
@@ -102,6 +107,11 @@ public class ProdutoImportExcelService {
 
     public List<Produto> getProdutosDoArquivoExcel() throws IOException, FileNotFoundException, NumberFormatException, IllegalStateException {
         return this.listaProdutos();
+    }
+
+    /** CNPJ/razao gravados na extracao; null em planilha antiga, sem essas colunas. Ler apos getProdutosDoArquivoExcel. */
+    public Empresa getEmpresaDaPlanilha() {
+        return this.empresaDaPlanilha;
     }
 
     /**
@@ -367,14 +377,20 @@ public class ProdutoImportExcelService {
     private Produto parseLinha(Map<Integer, String> linha) {
         Produto produto = new Produto();
 
+        if (this.empresaDaPlanilha == null && !this.texto(linha, "CNPJ").trim().isEmpty()) {
+            this.empresaDaPlanilha = new Empresa();
+            this.empresaDaPlanilha.setCnpj(this.texto(linha, "CNPJ"));
+            this.empresaDaPlanilha.setRazaoSocial(this.texto(linha, "RAZAO"));
+        }
+
         produto.setIdProduto(this.returnIntegerValue(this.texto(linha, "ID_PRODUTO")));
         produto.setBarras(this.sanitizarTexto(this.texto(linha, "BARRAS"), 30));
         produto.setNome(this.sanitizarTexto(this.texto(linha, "NOME"), 255));
         produto.setCfop(this.texto(linha, "CFOP"));
         produto.setCst(this.getCstFormatado(this.texto(linha, "CST")));
-        produto.setIcmsAliq(this.returnDoubleValue(this.texto(linha, "ICMS_ALIQ")));
-        produto.setIcmsAliqRedBc(this.returnDoubleValue(this.texto(linha, "ICMS_RED_BC")));
-        produto.setIcmsFcpAliq(this.returnDoubleValue(this.texto(linha, "ICMS_FCP")));
+        produto.setIcmsAliq(this.numeroOuNulo(this.texto(linha, "ICMS_ALIQ")));
+        produto.setIcmsAliqRedBc(this.numeroOuNulo(this.texto(linha, "ICMS_RED_BC")));
+        produto.setIcmsFcpAliq(this.numeroOuNulo(this.texto(linha, "ICMS_FCP")));
         produto.setIcmsStAliq(this.returnDoubleValue(this.texto(linha, "ICMS_ST")));
         produto.setNcm(this.getNcmFormatado(this.texto(linha, "NCM")));
 
@@ -468,12 +484,18 @@ public class ProdutoImportExcelService {
     }
 
     private Double returnDoubleValue(String cellValue) {
+        Double numero = this.numeroOuNulo(cellValue);
+        return numero == null ? 0.0 : numero;
+    }
+
+    /** Vazio ou nao-numerico devolve null: no ICMS, em branco mantem o que esta no LC e 0 zera. */
+    private Double numeroOuNulo(String cellValue) {
         if (cellValue == null) {
-            return 0.0;
+            return null;
         }
         cellValue = cellValue.trim();
         if (cellValue.isEmpty()) {
-            return 0.0;
+            return null;
         }
         if (cellValue.contains(",") && cellValue.contains(".")) {
             cellValue = cellValue.replace(".", "").replace(",", ".");
@@ -484,13 +506,13 @@ public class ProdutoImportExcelService {
             return Double.parseDouble(cellValue);
         } catch (NumberFormatException e) {
             // Coluna de aliquota com conteudo nao-numerico (ex.: observacao/base legal que caiu numa
-            // coluna numerica por desalinhamento). Assume 0.0 para nao interromper a importacao inteira.
+            // coluna numerica por desalinhamento). Ignora a celula para nao interromper a importacao inteira.
             if (!this.avisouAliquotaInvalida) {
                 this.avisouAliquotaInvalida = true;
                 String amostra = cellValue.length() > 40 ? cellValue.substring(0, 40) + "..." : cellValue;
-                TelaInicial.getLog("Atencao: valor nao-numerico em coluna de aliquota assumido como 0,000 (ex.: \"" + amostra + "\"). Confira o alinhamento das colunas da planilha.");
+                TelaInicial.getLog("Atencao: valor nao-numerico em coluna de aliquota foi ignorado (ex.: \"" + amostra + "\"). Confira o alinhamento das colunas da planilha.");
             }
-            return 0.0;
+            return null;
         }
     }
 

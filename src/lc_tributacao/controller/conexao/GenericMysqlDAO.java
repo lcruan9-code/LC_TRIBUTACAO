@@ -23,6 +23,8 @@ public class GenericMysqlDAO {
     public static String dataBase;
     public static String usuario;
     public static String senha;
+    /** ID_EMPRESA_PADRAO do rede.txt: empresa com que o LC abre. Sem a linha (ou invalida), usa a 1. */
+    public static int idEmpresaPadrao = 1;
     private String porta;
 
     public GenericMysqlDAO() throws IOException {
@@ -60,6 +62,10 @@ public class GenericMysqlDAO {
                     }
                     if (split[0].equalsIgnoreCase("PORT")) {
                         porta = (linha.split(":")[1]);
+                    }
+                    if (split[0].trim().equalsIgnoreCase("ID_EMPRESA_PADRAO")
+                            && split.length > 1 && split[1].trim().matches("\\d{1,9}")) {
+                        idEmpresaPadrao = Integer.parseInt(split[1].trim());
                     }
                 }
             }

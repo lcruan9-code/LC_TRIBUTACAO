@@ -9,6 +9,8 @@ public class Empresa {
     private Integer id;
     private String estado;
     private Integer idEstado;
+    private String cnpj = "";
+    private String razaoSocial = "";
 
     public Empresa() {
     }
@@ -41,6 +43,22 @@ public class Empresa {
 
     public void setIdEstado(Integer idEstado) {
         this.idEstado = idEstado;
+    }
+
+    public String getCnpj() {
+        return cnpj;
+    }
+
+    public void setCnpj(String cnpj) {
+        this.cnpj = cnpj == null ? "" : cnpj.trim();
+    }
+
+    public String getRazaoSocial() {
+        return razaoSocial;
+    }
+
+    public void setRazaoSocial(String razaoSocial) {
+        this.razaoSocial = razaoSocial == null ? "" : razaoSocial.trim();
     }
 
     @Override

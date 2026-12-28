@@ -1,5 +1,6 @@
 package lc_tributacao.controller.service;
 
+import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.sql.Connection;
@@ -11,6 +12,8 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.swing.JOptionPane;
+import lc_tributacao.model.dao.EmpresaDao;
+import lc_tributacao.model.entities.Empresa;
 import lc_tributacao.model.entities.Produto;
 import lc_tributacao.util.Versao;
 import lc_tributacao.view.TelaInicial;
@@ -24,6 +27,7 @@ import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 public class ProdutoExportExcelService {
     private Connection conn = null;
     private final List<Produto> listaProdutos = new ArrayList<Produto>();
+    private final Empresa empresa;
 
     // Senha da protecao da aba (anti-acidente): a contabilidade preenche os dados, mas nao
     // renomeia/move/apaga o cabecalho -- o import casa as colunas pelo nome do cabecalho.
@@ -31,6 +35,7 @@ public class ProdutoExportExcelService {
 
     public ProdutoExportExcelService(Connection conn) throws SQLException, IOException {
         this.conn = conn;
+        this.empresa = new EmpresaDao(conn).getEmpresaPadrao();
         this.getListaDeProdutos();
     }
 
@@ -42,7 +47,8 @@ public class ProdutoExportExcelService {
     }
 
     public void gerarProdutosXls(String filePath) throws IOException, SQLException {
-        try (FileOutputStream fileOut = new FileOutputStream(filePath + "\\CLASSIFICAO DE TRIBUTOS.xlsx");) {
+        File planilha = new File(filePath + "\\CLASSIFICAO DE TRIBUTOS.xlsx");
+        try (FileOutputStream fileOut = new FileOutputStream(planilha);) {
             // SXSSF: escrita em streaming (janela de 100 linhas em memoria).
             // Formato .xlsx suporta ~1 milhao de linhas (o .xls antigo travava em 65.536).
             SXSSFWorkbook workbook = new SXSSFWorkbook(100);
@@ -78,7 +84,8 @@ public class ProdutoExportExcelService {
                 "cClassTrib", "CST IBS/CBS", "CEST", "CST PIS", "PIS Alíq.(%)",
                 "CST COFINS", "COFINS Alíq.(%)", "CST IPI", "IPI Alíq.(%)", "Origem",
                 "Obs. Fiscal ICMS", "Gênero", "Cód. Benefício Fiscal", "CBS Alíq.(%)", "CBS Red.BC(%)",
-                "IBS Alíq. UF(%)", "IBS Alíq. Município(%)", "IBS Red. Alíq.(%)", "IBS Alíq. Diferimento(%)", "Saneado", "Ativo"
+                "IBS Alíq. UF(%)", "IBS Alíq. Município(%)", "IBS Red. Alíq.(%)", "IBS Alíq. Diferimento(%)", "Saneado", "Ativo",
+                "CNPJ", "Razão Social"
             };
             Row cabecalho = sheet.createRow(0);
             for (int c = 0; c < cabecalhos.length; c++) {
@@ -143,6 +150,11 @@ public class ProdutoExportExcelService {
 
                 // ATIVO: informativo, vem de produto.ativo (1 = Sim, 0 = Nao)
                 this.criarCelula(linha, 30, dataStyle).setCellValue((p.getAtivo() == null || p.getAtivo() == 1) ? "Sim" : "Não");
+
+                // CNPJ/Razao: so acompanhamento (empresa do ID_EMPRESA_PADRAO do rede.txt). Destravadas
+                // de proposito: com celula travada na aba protegida o Excel recusa ordenar a tabela.
+                this.criarCelula(linha, 31, textStyle).setCellValue(this.empresa.getCnpj());
+                this.criarCelula(linha, 32, textStyle).setCellValue(this.empresa.getRazaoSocial());
             }
             // AutoFiltro no cabecalho + dados: precisa EXISTIR para a contabilidade filtrar/ordenar numa aba
             // protegida (no Excel nao da pra CRIAR filtro com a aba protegida, so usar um ja aplicado).
@@ -156,14 +168,16 @@ public class ProdutoExportExcelService {
             xssfSheet.lockFormatColumns(false); // permite AJUSTAR A LARGURA das colunas com a aba protegida
             xssfSheet.lockFormatRows(false);    // e a altura das linhas (o cabecalho continua travado)
             workbook.write(fileOut);
-            JOptionPane.showMessageDialog(null,
-                "Tabela exportada com sucesso! \n\n<html><b>Caminho:</b> " + filePath + "\\CLASSIFICAO DE TRIBUTOS.xlsx</html>",
-                Versao.getVersaoPrograma(), 1);
-            TelaInicial.getLog("\n**** RESULTADO EXPORTA\u00c7\u00c3O ****\nQuantidade de produtos: " + this.listaProdutos.size());
             } finally {
                 workbook.dispose(); // remove arquivos temporarios do SXSSF do disco
             }
         }
+        TelaInicial.getLog("\n**** RESULTADO EXPORTA\u00c7\u00c3O ****\nQuantidade de produtos: " + this.listaProdutos.size());
+        // Com o arquivo ja fechado e antes do aviso, que fica parado esperando o OK.
+        RegistroGoogleService.registrarExtracao(this.empresa, planilha);
+        JOptionPane.showMessageDialog(null,
+            "Tabela exportada com sucesso! \n\n<html><b>Caminho:</b> " + planilha.getPath() + "</html>",
+            Versao.getVersaoPrograma(), 1);
     }
 
     private List<Produto> getListaDeProdutos() throws SQLException {
