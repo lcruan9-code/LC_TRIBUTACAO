@@ -21,3 +21,7 @@ nbproject/private/
 
 # endereco do registro no Google (repo publico)
 registro.properties
+
+# backups do import (dados de cliente) e exe (leva o endereco do registro)
+BKP*.sql
+/LC_TRIBUTACAO.exe
